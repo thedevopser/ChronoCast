@@ -286,6 +286,23 @@ Leurs noms ne se règlent pas, et elles n'apparaissent nulle part dans le barèm
 
 Une fois le subathon terminé, `!reprendre` ne le relance pas : passez par le *Tableau de bord*.
 
+### Programmer un gel
+
+Pour ne pas veiller jusqu'à l'heure où le compteur doit s'arrêter, ni se lever pour le relancer, la carte **Programmer un gel** du *Tableau de bord* propose deux façons de faire.
+
+- **Gel et Reprise**, puis *Programmer* : le compteur se met en pause à l'heure de gel et repart seul à l'heure de reprise.
+- **Reprendre à**, puis *Programmer* : le compteur se gèle tout de suite et repart seul à l'heure dite. S'il est déjà en pause, cette pause est confiée à la plage, qui la lèvera à l'heure dite. C'est le geste du coucher : vous venez de mettre en pause, vous dites quand repartir.
+
+Les heures se lisent comme pour le Happy Hour : une heure désigne sa prochaine occurrence, et une reprise antérieure au gel tombe le lendemain. La carte dit ce qui est programmé, jusqu'à quand le compteur reste gelé, et propose *Annuler le gel*. Le gel ne se répète pas : il joue une fois, et une seule plage existe à la fois.
+
+**Une reprise programmée ne lève jamais une pause qui n'est pas la sienne.**
+
+- Si le compteur est déjà en pause à l'heure de gel, ou s'il n'a pas démarré, la plage n'y touche pas, et ne relancera rien à l'heure de reprise.
+- Si vous mettez en pause ou relancez le compteur vous-même pendant le gel — depuis le panneau, ou par `!pause` et `!reprendre` —, la plage vous rend la main : elle s'efface à l'heure de reprise sans rien relancer, et la carte le dit.
+- *Annuler le gel* efface la plage sans toucher au compteur : gelé, il le reste, et c'est à vous de le relancer.
+
+Les soutiens continuent de créditer du temps pendant le gel, comme pendant toute pause. La plage survit à la fermeture de ChronoCast : relancée après l'heure de reprise, l'application relance le compteur si c'est la plage qui l'avait mis en pause. L'historique note la pause et la reprise programmées, signées **Plage programmée**, et la pose ou l'annulation du gel, signées du panneau.
+
 ## 7. Au quotidien
 
 **Fermer la fenêtre n'arrête pas le compteur.** L'application se replie près de l'horloge et continue de tourner — c'est délibéré : un compteur de subathon ne doit pas pouvoir être tué par réflexe en plein direct. Un clic droit sur l'icône donne l'état du compteur, l'ouverture du panneau, la copie de l'URL de l'overlay, et **Quitter ChronoCast**, seul chemin qui arrête vraiment.
