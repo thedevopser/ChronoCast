@@ -636,6 +636,7 @@ describe('createApiRoutes', () => {
       ['POST', '/api/goals/reset', 'goal.reset', undefined],
       ['PUT', '/api/happy-hour/schedule', 'happy-hour.schedule', WINDOW],
       ['DELETE', '/api/happy-hour/schedule', 'happy-hour.cancel', undefined],
+      ['POST', '/api/overlay/test', 'overlay.test', { type: 'bits' }],
     ] as const)('%s %s laisse une trace « %s » signée du panneau', async (method, path, action, payload) => {
       const response = await call(
         method,

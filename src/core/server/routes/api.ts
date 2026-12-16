@@ -5,7 +5,7 @@ import type { SystemSettingsOpener } from '../../app/ports.js';
 import { PANEL_ACTOR, type ManualActionService } from '../../app/manual-action-service.js';
 import type { ConfigService } from '../../config/config-service.js';
 import type { GoalTier } from '../../config/schema.js';
-import type { CounterEventOutcome, CounterService } from '../../counter/counter-service.js';
+import type { CounterService } from '../../counter/counter-service.js';
 import type { DomainEvent, DomainEventType } from '../../events/domain-event.js';
 import { normalizeLadder } from '../../goals/goal-ladder.js';
 import type { GoalService } from '../../goals/goal-service.js';
@@ -61,7 +61,6 @@ export interface ApiContext {
   readonly twitch: TwitchApiPort;
   readonly getPort: () => number;
   readonly appVersion: string;
-  readonly applyManualEvent: (event: DomainEvent) => Promise<CounterEventOutcome>;
 
   // Diffuse un palier comme s'il venait d'être franchi, sans rien écrire : l'aperçu du panneau et
   // les Browser Sources ouvertes jouent l'annonce du même geste.
@@ -186,7 +185,6 @@ export function createApiRoutes(context: ApiContext): Route[] {
     system,
     getPort,
     appVersion,
-    applyManualEvent,
     logger,
   } = context;
   const scoped = logger.child('api');
@@ -642,7 +640,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
           Date.now(),
         );
 
-        const outcome = await applyManualEvent(event);
+        const outcome = await manualActions.perform({ action: 'overlay.test', event }, PANEL_ACTOR);
 
         return jsonResponse(200, {
           event,

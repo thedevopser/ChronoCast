@@ -1834,10 +1834,36 @@ describe('application complète', () => {
       await mutate('/api/overlay/test', JSON.stringify({ type: 'sub' }));
 
       await overlay.waitFor(() => overlay.ofType('event').length > 0, 'événement diffusé');
+    });
+
+    it('trace un test de l’overlay comme un geste, jamais comme un soutien', async () => {
+      await mutate('/api/overlay/test', JSON.stringify({ type: 'sub', userName: 'Essai' }));
+
       const history = (await (await api('/api/history')).json()) as {
-        entries: { source: string }[];
+        entries: Record<string, unknown>[];
       };
-      expect(history.entries[0]?.source).toBe('manual');
+      expect(history.entries.filter((entry) => entry['kind'] === 'support')).toEqual([]);
+      expect(history.entries).toEqual([
+        expect.objectContaining({
+          kind: 'action',
+          actor: { origin: 'panel' },
+          gesture: expect.objectContaining({
+            action: 'overlay.test',
+            eventType: 'sub',
+            userName: 'Essai',
+          }) as unknown,
+        }),
+      ]);
+    });
+
+    it('crédite toujours le temps et fait toujours avancer la barre lors d’un test', async () => {
+      const response = await mutate('/api/overlay/test', JSON.stringify({ type: 'sub' }));
+      const { rewardSeconds } = (await response.json()) as { rewardSeconds: number };
+
+      expect(rewardSeconds).toBeGreaterThan(0);
+      expect((await readPersistedCounter()).remainingMs).toBe(43_200_000 + rewardSeconds * 1_000);
+      const goal = (await (await api('/api/goals')).json()) as { goal: { subs: number } };
+      expect(goal.goal.subs).toBeGreaterThan(0);
     });
 
     it('diffuse le décompte à l’overlay', async () => {

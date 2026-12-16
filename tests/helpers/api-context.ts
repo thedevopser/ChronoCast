@@ -283,6 +283,13 @@ export function createApiDoubles(): ApiDoubles {
     config: configService,
     happyHourSchedule,
     history,
+    creditEvent: (event: DomainEvent) => {
+      calls.push(`manual:${event.type}`);
+      return Promise.resolve({
+        reward: { seconds: 180, applied: true, reason: 'test manuel' },
+        state: doubles.counterState,
+      });
+    },
     clock: { now: () => API_NOW, monotonicMs: () => 0 },
     generateId: () => {
       actionSequence += 1;
@@ -313,13 +320,6 @@ export function createApiDoubles(): ApiDoubles {
     },
     getPort: () => 3_777,
     appVersion: '0.1.0',
-    applyManualEvent: (event: DomainEvent) => {
-      calls.push(`manual:${event.type}`);
-      return Promise.resolve({
-        reward: { seconds: 180, applied: true, reason: 'test manuel' },
-        state: doubles.counterState,
-      });
-    },
     logger,
   };
 

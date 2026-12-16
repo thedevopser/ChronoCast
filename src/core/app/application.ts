@@ -328,6 +328,7 @@ export function createApplication(options: ApplicationOptions): Application {
     config: configService,
     happyHourSchedule,
     history,
+    creditEvent: (event) => creditEvent(event),
     clock,
     generateId: randomUUID,
     logger,
@@ -390,15 +391,24 @@ export function createApplication(options: ApplicationOptions): Application {
   let messageDedup: DedupCache | null = null;
   let semanticDedup: DedupCache | null = null;
 
-  async function applyDomainEvent(event: DomainEvent): Promise<CounterEventOutcome> {
+  // Un soutien est consigné entre le crédit de temps et la barre : un échec de la barre ne doit
+  // pas lui faire perdre sa ligne d'historique. Un test de l'overlay ne consigne rien ici.
+  async function creditEvent(
+    event: DomainEvent,
+    afterTimeCredit: (outcome: CounterEventOutcome) => Promise<void> = () => Promise.resolve(),
+  ): Promise<CounterEventOutcome> {
     const outcome = await counterService.applyEvent(event);
-    await history.record(event, outcome.reward, outcome.state);
+    await afterTimeCredit(outcome);
 
     // Sur le même événement déjà dédupliqué, mais sans regarder ce que le barème de temps en a
     // fait : la barre a son barème de points, et peut servir seule, hors subathon.
     await goalService.applyEvent(event);
 
     return outcome;
+  }
+
+  async function applyDomainEvent(event: DomainEvent): Promise<void> {
+    await creditEvent(event, (outcome) => history.record(event, outcome.reward, outcome.state));
   }
 
   async function ingestNotification(
@@ -708,7 +718,6 @@ export function createApplication(options: ApplicationOptions): Application {
       system,
       getPort: currentPort,
       appVersion,
-      applyManualEvent: (event) => applyDomainEvent(event),
       previewGoal: (tier) => {
         hub.publishGoalPreview(tier);
       },

@@ -1,6 +1,7 @@
 import type { ConfigService } from '../config/config-service.js';
-import type { CounterService } from '../counter/counter-service.js';
+import type { CounterEventOutcome, CounterService } from '../counter/counter-service.js';
 import type { CounterState } from '../counter/counter-state.js';
+import type { DomainEvent } from '../events/domain-event.js';
 import type { GoalOutcome, GoalService, GoalState } from '../goals/goal-service.js';
 import type { HappyHourSchedule } from '../happy-hour/happy-hour-schedule.js';
 import type { EventHistoryService } from '../history/event-history-service.js';
@@ -21,11 +22,18 @@ const GOAL_MODE_UNIT_LABELS = { points: 'points', subs: 'abo.' } as const;
 
 const NO_EFFECT: ManualActionEffect = { remainingMsAfter: null, goalCountAfter: null };
 
-// Le test de l'overlay passe par l'application, qui seule sait appliquer un événement sans le
-// consigner comme soutien : il rejoint ce service avec l'US-04.
-export type PerformableGesture = Exclude<ManualActionGesture, { action: 'overlay.test' }>;
+// Le test de l'overlay se demande avec l'événement à simuler, et se consigne avec ce que le barème
+// en a fait : c'est le seul geste dont la demande et la trace diffèrent.
+export interface OverlayTestRequest {
+  readonly action: 'overlay.test';
+  readonly event: DomainEvent;
+}
 
-type PerformableAction = PerformableGesture['action'];
+export type ManualActionRequest =
+  | Exclude<ManualActionGesture, { action: 'overlay.test' }>
+  | OverlayTestRequest;
+
+type ManualActionName = ManualActionRequest['action'];
 
 export interface ManualActionResults {
   readonly 'counter.pause': CounterState;
@@ -41,13 +49,14 @@ export interface ManualActionResults {
   readonly 'goal.reset': GoalState;
   readonly 'happy-hour.schedule': OneShotWindow;
   readonly 'happy-hour.cancel': undefined;
+  readonly 'overlay.test': CounterEventOutcome;
 }
 
 export interface ManualActionService {
-  perform<G extends PerformableGesture>(
-    gesture: G,
+  perform<R extends ManualActionRequest>(
+    request: R,
     actor: ManualActionActor,
-  ): Promise<ManualActionResults[G['action']]>;
+  ): Promise<ManualActionResults[R['action']]>;
 }
 
 export interface ManualActionServiceOptions {
@@ -56,20 +65,30 @@ export interface ManualActionServiceOptions {
   readonly config: ConfigService;
   readonly happyHourSchedule: HappyHourSchedule;
   readonly history: EventHistoryService;
+
+  // Crédite un événement comme s'il venait de Twitch — barème, barre, diffusion — sans le consigner
+  // comme soutien.
+  readonly creditEvent: (event: DomainEvent) => Promise<CounterEventOutcome>;
+
   readonly clock: Clock;
   readonly generateId: () => string;
   readonly logger: Logger;
 }
 
-// Un effet `null` dit que le geste n'a rien changé : il ne laisse alors aucune trace.
+interface Trace {
+  readonly gesture: ManualActionGesture;
+  readonly effect: ManualActionEffect;
+}
+
+// Une trace `null` dit que le geste n'a rien changé : il ne laisse alors rien dans l'historique.
 interface Performed<R> {
   readonly result: R;
-  readonly effect: ManualActionEffect | null;
+  readonly trace: Trace | null;
 }
 
 type Handlers = {
-  readonly [A in PerformableAction]: (
-    gesture: Extract<PerformableGesture, { action: A }>,
+  readonly [A in ManualActionName]: (
+    request: Extract<ManualActionRequest, { action: A }>,
   ) => Promise<Performed<ManualActionResults[A]>>;
 };
 
@@ -84,103 +103,140 @@ function goalEffect(count: number): ManualActionEffect {
 export function createManualActionService(
   options: ManualActionServiceOptions,
 ): ManualActionService {
-  const { counter, goals, config, happyHourSchedule, history, clock, generateId } = options;
+  const { counter, goals, config, happyHourSchedule, history, creditEvent, clock, generateId } =
+    options;
   const scoped = options.logger.child('manual-actions');
 
-  async function onCounter(change: () => Promise<CounterState>): Promise<Performed<CounterState>> {
+  async function onCounter(
+    gesture: ManualActionGesture,
+    change: () => Promise<CounterState>,
+  ): Promise<Performed<CounterState>> {
     const state = await change();
-    return { result: state, effect: counterEffect(state) };
+    return { result: state, trace: { gesture, effect: counterEffect(state) } };
   }
 
   async function onCounterStatus(
+    gesture: ManualActionGesture,
     change: () => Promise<CounterState>,
   ): Promise<Performed<CounterState>> {
     const before = counter.getState().status;
     const state = await change();
-    return { result: state, effect: state.status === before ? null : counterEffect(state) };
+    const trace = state.status === before ? null : { gesture, effect: counterEffect(state) };
+    return { result: state, trace };
   }
 
   const handlers: Handlers = {
-    'counter.pause': () => onCounterStatus(() => counter.pause()),
-    'counter.resume': () => onCounterStatus(() => counter.resume()),
-    'counter.reset': () => onCounter(() => counter.reset()),
-    'counter.add': ({ seconds, reason }) => onCounter(() => counter.addTime(seconds, reason)),
-    'counter.remove': ({ seconds, reason }) => onCounter(() => counter.removeTime(seconds, reason)),
-    'counter.initial': ({ seconds }) => onCounter(() => counter.setInitialSeconds(seconds)),
+    'counter.pause': (request) => onCounterStatus(request, () => counter.pause()),
+    'counter.resume': (request) => onCounterStatus(request, () => counter.resume()),
+    'counter.reset': (request) => onCounter(request, () => counter.reset()),
+    'counter.add': (request) =>
+      onCounter(request, () => counter.addTime(request.seconds, request.reason)),
+    'counter.remove': (request) =>
+      onCounter(request, () => counter.removeTime(request.seconds, request.reason)),
+    'counter.initial': (request) =>
+      onCounter(request, () => counter.setInitialSeconds(request.seconds)),
 
-    'goal.set': async ({ count }) => {
-      const state = await goals.setSubs(count);
-      return { result: state, effect: goalEffect(state.subs) };
+    'goal.set': async (request) => {
+      const state = await goals.setSubs(request.count);
+      return { result: state, trace: { gesture: request, effect: goalEffect(state.subs) } };
     },
-    'goal.add': async ({ amount }) => {
-      const outcome = await goals.addSubs(amount);
-      return { result: outcome, effect: goalEffect(outcome.snapshot.subs) };
+    'goal.add': async (request) => {
+      const outcome = await goals.addSubs(request.amount);
+      return {
+        result: outcome,
+        trace: { gesture: request, effect: goalEffect(outcome.snapshot.subs) },
+      };
     },
-    'goal.remove': async ({ amount }) => {
-      const outcome = await goals.removeSubs(amount);
-      return { result: outcome, effect: goalEffect(outcome.snapshot.subs) };
+    'goal.remove': async (request) => {
+      const outcome = await goals.removeSubs(request.amount);
+      return {
+        result: outcome,
+        trace: { gesture: request, effect: goalEffect(outcome.snapshot.subs) },
+      };
     },
-    'goal.reset': async () => {
+    'goal.reset': async (request) => {
       const state = await goals.reset();
-      return { result: state, effect: goalEffect(state.subs) };
+      return { result: state, trace: { gesture: request, effect: goalEffect(state.subs) } };
     },
 
     // Le compte change d'unité avec le mode et ne veut plus rien dire : il repart de zéro. Les
     // paliers restent, au streamer de les relire. Redemander le mode courant n'efface rien.
-    'goal.mode': async ({ mode }) => {
+    'goal.mode': async (request) => {
+      const { mode } = request;
       if (config.get().goals.mode === mode) {
-        return { result: undefined, effect: null };
+        return { result: undefined, trace: null };
       }
       await config.update({ goals: { mode, unitLabel: GOAL_MODE_UNIT_LABELS[mode] } });
       const state = await goals.reset();
       scoped.info('mode de la barre d’objectif changé', { mode });
-      return { result: undefined, effect: goalEffect(state.subs) };
+      return { result: undefined, trace: { gesture: request, effect: goalEffect(state.subs) } };
     },
 
-    'happy-hour.schedule': async ({ startAt, endAt }) => {
-      const window = await happyHourSchedule.set({ startAt, endAt });
-      return { result: window, effect: NO_EFFECT };
+    'happy-hour.schedule': async (request) => {
+      const window = await happyHourSchedule.set({
+        startAt: request.startAt,
+        endAt: request.endAt,
+      });
+      return { result: window, trace: { gesture: request, effect: NO_EFFECT } };
     },
-    'happy-hour.cancel': async () => {
+    'happy-hour.cancel': async (request) => {
       await happyHourSchedule.cancel();
-      return { result: undefined, effect: NO_EFFECT };
+      return { result: undefined, trace: { gesture: request, effect: NO_EFFECT } };
+    },
+
+    'overlay.test': async ({ event }) => {
+      const outcome = await creditEvent(event);
+      return {
+        result: outcome,
+        trace: {
+          gesture: {
+            action: 'overlay.test',
+            eventType: event.type,
+            userName: event.userName,
+            rewardSeconds: outcome.reward.seconds,
+          },
+          effect: {
+            remainingMsAfter: outcome.state.remainingMs,
+            goalCountAfter: goals.getSnapshot().subs,
+          },
+        },
+      };
     },
   };
 
-  async function trace(
-    gesture: PerformableGesture,
-    actor: ManualActionActor,
-    effect: ManualActionEffect,
-  ): Promise<void> {
+  async function record(trace: Trace, actor: ManualActionActor): Promise<void> {
     try {
       const entry = buildManualActionEntry({
         id: generateId(),
         recordedAt: clock.now(),
         actor,
-        gesture,
-        effect,
+        gesture: trace.gesture,
+        effect: trace.effect,
       });
       await history.recordAction(entry);
     } catch (error) {
-      scoped.error('geste manuel appliqué mais non tracé', { action: gesture.action, cause: error });
+      scoped.error('geste manuel appliqué mais non tracé', {
+        action: trace.gesture.action,
+        cause: error,
+      });
     }
   }
 
   return {
-    async perform<G extends PerformableGesture>(
-      gesture: G,
+    async perform<R extends ManualActionRequest>(
+      request: R,
       actor: ManualActionActor,
-    ): Promise<ManualActionResults[G['action']]> {
-      // TypeScript ne relie pas le type d'un gestionnaire à celui du geste qui l'indexe : la table
-      // `Handlers` garantit pourtant que chaque geste a le sien, et qu'il rend le bon résultat.
-      const handler = handlers[gesture.action] as (
-        request: G,
-      ) => Promise<Performed<ManualActionResults[G['action']]>>;
+    ): Promise<ManualActionResults[R['action']]> {
+      // TypeScript ne relie pas le type d'un gestionnaire à celui de la demande qui l'indexe : la
+      // table `Handlers` garantit pourtant que chaque geste a le sien, et qu'il rend le bon résultat.
+      const handler = handlers[request.action] as (
+        demand: R,
+      ) => Promise<Performed<ManualActionResults[R['action']]>>;
 
-      const performed = await handler(gesture);
+      const performed = await handler(request);
 
-      if (performed.effect !== null) {
-        await trace(gesture, actor, performed.effect);
+      if (performed.trace !== null) {
+        await record(performed.trace, actor);
       }
 
       return performed.result;

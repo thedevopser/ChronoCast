@@ -47,7 +47,8 @@ const gestureSchema = z.discriminatedUnion('action', [
     action: z.literal('overlay.test'),
     eventType: z.enum(['sub', 'resub', 'gift', 'bits', 'command']),
     userName: z.string().min(1),
-    rewardSeconds: nonNegativeInteger,
+    // Le barème des bits arrondit à la milliseconde : un crédit n'est pas toujours un entier.
+    rewardSeconds: z.number().nonnegative(),
   }),
 ]);
 

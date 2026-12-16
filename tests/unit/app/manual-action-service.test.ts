@@ -5,8 +5,12 @@ import {
   PANEL_ACTOR,
   type ManualActionService,
 } from '../../../src/core/app/manual-action-service.js';
-import type { CounterService } from '../../../src/core/counter/counter-service.js';
+import type {
+  CounterEventOutcome,
+  CounterService,
+} from '../../../src/core/counter/counter-service.js';
 import type { CounterState } from '../../../src/core/counter/counter-state.js';
+import type { DomainEvent } from '../../../src/core/events/domain-event.js';
 import type { EventHistoryService } from '../../../src/core/history/event-history-service.js';
 import type { ManualActionEntry } from '../../../src/core/history/manual-action-entry.js';
 import { createLogger, type LogSink } from '../../../src/core/logging/logger.js';
@@ -30,6 +34,7 @@ function createHarness(
   overrides: {
     counter?: Partial<CounterService>;
     history?: Partial<EventHistoryService>;
+    creditEvent?: (event: DomainEvent) => Promise<CounterEventOutcome>;
   } = {},
 ): Harness {
   const doubles = createApiDoubles();
@@ -51,6 +56,15 @@ function createHarness(
     config: doubles.context.config,
     happyHourSchedule: doubles.context.happyHourSchedule,
     history,
+    creditEvent:
+      overrides.creditEvent ??
+      ((event) => {
+        doubles.calls.push(`credit:${event.type}`);
+        return Promise.resolve({
+          reward: { seconds: 180, applied: true, reason: 'sub tier1' },
+          state: doubles.counterState,
+        });
+      }),
     clock: { now: () => RECORDED_AT, monotonicMs: () => 0 },
     generateId: () => {
       sequence += 1;
@@ -253,6 +267,65 @@ describe('createManualActionService', () => {
     await harness.service.perform({ action: 'happy-hour.cancel' }, PANEL_ACTOR);
 
     expect(harness.traces[0]?.gesture).toEqual({ action: 'happy-hour.cancel' });
+  });
+
+  describe('test de l’overlay', () => {
+    const TEST_EVENT: DomainEvent = {
+      id: 'test-1',
+      type: 'sub',
+      tier: 'tier1',
+      occurredAt: RECORDED_AT,
+      userId: 'test',
+      userName: 'Essai',
+      source: 'manual',
+    };
+
+    it('crédite l’événement simulé et rend ce que le barème en a fait', async () => {
+      const outcome = await harness.service.perform(
+        { action: 'overlay.test', event: TEST_EVENT },
+        PANEL_ACTOR,
+      );
+
+      expect(harness.doubles.calls).toContain('credit:sub');
+      expect(outcome.reward.seconds).toBe(180);
+    });
+
+    it('le trace comme un test, avec le type simulé, le pseudo et les secondes créditées', async () => {
+      await harness.service.perform({ action: 'overlay.test', event: TEST_EVENT }, PANEL_ACTOR);
+
+      expect(harness.traces).toEqual([
+        expect.objectContaining({
+          actor: { origin: 'panel' },
+          gesture: {
+            action: 'overlay.test',
+            eventType: 'sub',
+            userName: 'Essai',
+            rewardSeconds: 180,
+          },
+          effect: {
+            remainingMsAfter: harness.doubles.counterState.remainingMs,
+            goalCountAfter: 7,
+          },
+        }),
+      ]);
+    });
+
+    it('accepte des secondes fractionnaires, le barème des bits arrondissant à la milliseconde', async () => {
+      harness = createHarness({
+        creditEvent: () =>
+          Promise.resolve({
+            reward: { seconds: 0.6, applied: true, reason: 'bits' },
+            state: createApiDoubles().counterState,
+          }),
+      });
+
+      await harness.service.perform(
+        { action: 'overlay.test', event: { ...TEST_EVENT, type: 'bits', bits: 1 } },
+        PANEL_ACTOR,
+      );
+
+      expect(harness.traces[0]?.gesture).toMatchObject({ rewardSeconds: 0.6 });
+    });
   });
 
   it('donne à chaque trace son propre identifiant', async () => {
