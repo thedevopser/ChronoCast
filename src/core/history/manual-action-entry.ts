@@ -58,8 +58,10 @@ const actorSchema = z.discriminatedUnion('origin', [
   z.object({ origin: z.literal('chat'), userId: z.string().min(1), userName: z.string().min(1) }),
 ]);
 
+// Le décompte avance sur l'horloge monotone, qui compte en fractions de milliseconde : le restant
+// n'est pas un entier dès que le compteur a tourné.
 const effectSchema = z.object({
-  remainingMsAfter: nonNegativeInteger.nullable(),
+  remainingMsAfter: z.number().nonnegative().nullable(),
   goalCountAfter: nonNegativeInteger.nullable(),
 });
 
@@ -75,6 +77,12 @@ export const manualActionEntrySchema = z.object({
 export type ManualActionEntry = z.infer<typeof manualActionEntrySchema>;
 
 export type ManualActionDraft = Omit<ManualActionEntry, 'kind'>;
+
+export type ManualActionGesture = ManualActionEntry['gesture'];
+
+export type ManualActionActor = ManualActionEntry['actor'];
+
+export type ManualActionEffect = ManualActionEntry['effect'];
 
 export class InvalidManualActionError extends Error {
   public constructor(action: string, detail: string) {

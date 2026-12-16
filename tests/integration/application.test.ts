@@ -1042,6 +1042,10 @@ describe('application complète', () => {
       return history.entries;
     }
 
+    async function supportEntries(): Promise<Record<string, unknown>[]> {
+      return (await historyEntries()).filter((entry) => entry['kind'] === 'support');
+    }
+
     it('crédite le temps tapé par un modérateur, et l’annonce', async () => {
       await enableChatCommands();
       const overlay = collect(connectOverlay());
@@ -1131,14 +1135,14 @@ describe('application complète', () => {
       expect((await api('/api/state')).status).toBe(200);
     });
 
-    it('met le compteur en pause à la demande du diffuseur, sans rien inscrire à l’historique', async () => {
+    it('met le compteur en pause à la demande du diffuseur, sans rien créditer comme soutien', async () => {
       await enableChatCommands();
       await mutate('/api/counter/resume');
 
       await notify('channel.chat.message', chatMessageBroadcasterPause);
 
       expect((await readPersistedCounter()).status).toBe('paused');
-      expect(await historyEntries()).toHaveLength(0);
+      expect(await supportEntries()).toHaveLength(0);
     });
 
     it('fige réellement le décompte', async () => {
@@ -1161,7 +1165,7 @@ describe('application complète', () => {
       await notify('channel.chat.message', chatMessageBroadcasterResume, 'msg-reprise');
 
       expect((await readPersistedCounter()).status).toBe('running');
-      expect(await historyEntries()).toHaveLength(0);
+      expect(await supportEntries()).toHaveLength(0);
     });
 
     it('refuse la pause à un modérateur', async () => {
@@ -1171,7 +1175,7 @@ describe('application complète', () => {
       await notify('channel.chat.message', chatMessageModeratorPause);
 
       expect((await readPersistedCounter()).status).toBe('running');
-      expect(await historyEntries()).toHaveLength(0);
+      expect(await supportEntries()).toHaveLength(0);
     });
 
     it('reste inerte sur une seconde pause', async () => {
@@ -1761,6 +1765,27 @@ describe('application complète', () => {
       await mutate('/api/counter/add', JSON.stringify({ seconds: 600, reason: 'test' }));
 
       expect((await readPersistedCounter()).remainingMs).toBe(43_200_000 + 600_000);
+    });
+
+    it('trace l’ajout de temps dans l’historique, et l’y retrouve après un redémarrage', async () => {
+      await mutate('/api/counter/add', JSON.stringify({ seconds: 600, reason: 'oubli du bot' }));
+
+      const expected = {
+        kind: 'action',
+        actor: { origin: 'panel' },
+        gesture: { action: 'counter.add', seconds: 600, reason: 'oubli du bot' },
+        effect: { remainingMsAfter: 43_200_000 + 600_000, goalCountAfter: null },
+      };
+
+      const before = (await (await api('/api/history')).json()) as { entries: unknown[] };
+      expect(before.entries).toEqual([expect.objectContaining(expected)]);
+
+      await application.stop();
+      application = build();
+      port = await application.start();
+
+      const after = (await (await api('/api/history')).json()) as { entries: unknown[] };
+      expect(after.entries).toEqual(before.entries);
     });
 
     it('injecte un événement de test dans le pipeline complet', async () => {

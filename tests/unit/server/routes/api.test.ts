@@ -620,6 +620,78 @@ describe('createApiRoutes', () => {
     });
   });
 
+  describe('traces des gestes du panneau', () => {
+    const WINDOW = { startAt: API_NOW + 60_000, endAt: API_NOW + 3_660_000 };
+
+    it.each([
+      ['POST', '/api/counter/pause', 'counter.pause', undefined],
+      ['POST', '/api/counter/reset', 'counter.reset', undefined],
+      ['POST', '/api/counter/add', 'counter.add', { seconds: 120 }],
+      ['POST', '/api/counter/remove', 'counter.remove', { seconds: 60 }],
+      ['POST', '/api/counter/initial', 'counter.initial', { seconds: 3_600 }],
+      ['POST', '/api/goals/subs', 'goal.set', { subs: 4 }],
+      ['POST', '/api/goals/add', 'goal.add', { amount: 2 }],
+      ['POST', '/api/goals/remove', 'goal.remove', { amount: 1 }],
+      ['POST', '/api/goals/mode', 'goal.mode', { mode: 'subs' }],
+      ['POST', '/api/goals/reset', 'goal.reset', undefined],
+      ['PUT', '/api/happy-hour/schedule', 'happy-hour.schedule', WINDOW],
+      ['DELETE', '/api/happy-hour/schedule', 'happy-hour.cancel', undefined],
+    ] as const)('%s %s laisse une trace « %s » signée du panneau', async (method, path, action, payload) => {
+      const response = await call(
+        method,
+        path,
+        payload === undefined ? {} : { body: JSON.stringify(payload) },
+      );
+
+      expect(response.status).toBe(200);
+      expect(doubles.recordedActions).toHaveLength(1);
+      expect(doubles.recordedActions[0]).toMatchObject({
+        kind: 'action',
+        actor: { origin: 'panel' },
+        gesture: { action },
+      });
+    });
+
+    it('POST /api/counter/resume laisse une trace quand il relance un compteur en pause', async () => {
+      await call('POST', '/api/counter/pause');
+
+      await call('POST', '/api/counter/resume');
+
+      expect(doubles.recordedActions.map((entry) => entry.gesture.action)).toEqual([
+        'counter.pause',
+        'counter.resume',
+      ]);
+    });
+
+    it('consigne la raison par défaut d’un ajout de temps sans raison', async () => {
+      await call('POST', '/api/counter/add', { body: JSON.stringify({ seconds: 120 }) });
+
+      expect(doubles.recordedActions[0]?.gesture).toEqual({
+        action: 'counter.add',
+        seconds: 120,
+        reason: 'ajout manuel',
+      });
+    });
+
+    it('ne laisse aucune trace pour une requête refusée', async () => {
+      const response = await call('POST', '/api/counter/add', {
+        body: JSON.stringify({ seconds: -5 }),
+      });
+
+      expect(response.status).toBe(400);
+      expect(doubles.recordedActions).toEqual([]);
+    });
+
+    it('ne laisse aucune trace pour une plage du Happy Hour refusée', async () => {
+      const response = await call('PUT', '/api/happy-hour/schedule', {
+        body: JSON.stringify({ startAt: WINDOW.endAt, endAt: WINDOW.startAt }),
+      });
+
+      expect(response.status).toBe(400);
+      expect(doubles.recordedActions).toEqual([]);
+    });
+  });
+
   describe('POST /api/goals/mode', () => {
     function post(payload: unknown): Promise<HttpResponse> {
       return call('POST', '/api/goals/mode', { body: JSON.stringify(payload) });

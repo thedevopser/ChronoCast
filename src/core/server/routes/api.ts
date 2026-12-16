@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { TwitchStatusPayload } from '../../app/app-events.js';
 import type { SystemSettingsOpener } from '../../app/ports.js';
+import { PANEL_ACTOR, type ManualActionService } from '../../app/manual-action-service.js';
 import type { ConfigService } from '../../config/config-service.js';
 import type { GoalTier } from '../../config/schema.js';
 import type { CounterEventOutcome, CounterService } from '../../counter/counter-service.js';
@@ -53,6 +54,7 @@ export interface ApiContext {
   readonly happyHourSchedule: HappyHourSchedule;
   readonly updateNotice: UpdateNotice;
   readonly history: EventHistoryService;
+  readonly manualActions: ManualActionService;
 
   readonly system?: SystemSettingsOpener | undefined;
   readonly logs: RingBufferSink;
@@ -100,9 +102,6 @@ const goalAdjustmentSchema = z
   .object({ amount: z.number().int().positive().max(MAX_GOAL_COUNT) });
 
 const goalModeSchema = z.object({ mode: z.enum(['points', 'subs']) });
-
-// Le libellé écrit après le compte suit le mode : un compte d'abonnements ne se lit pas en points.
-const GOAL_MODE_UNIT_LABELS = { points: 'points', subs: 'abo.' } as const;
 
 const scheduleSchema = z.object({
   startAt: z.number().int().nonnegative(),
@@ -181,6 +180,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
     updateNotice,
     previewGoal,
     history,
+    manualActions,
     logs,
     twitch,
     system,
@@ -315,17 +315,26 @@ export function createApiRoutes(context: ApiContext): Route[] {
     {
       method: 'POST',
       path: '/api/counter/pause',
-      handler: async () => jsonResponse(200, { counter: await counter.pause() }),
+      handler: async () =>
+        jsonResponse(200, {
+          counter: await manualActions.perform({ action: 'counter.pause' }, PANEL_ACTOR),
+        }),
     },
     {
       method: 'POST',
       path: '/api/counter/resume',
-      handler: async () => jsonResponse(200, { counter: await counter.resume() }),
+      handler: async () =>
+        jsonResponse(200, {
+          counter: await manualActions.perform({ action: 'counter.resume' }, PANEL_ACTOR),
+        }),
     },
     {
       method: 'POST',
       path: '/api/counter/reset',
-      handler: async () => jsonResponse(200, { counter: await counter.reset() }),
+      handler: async () =>
+        jsonResponse(200, {
+          counter: await manualActions.perform({ action: 'counter.reset' }, PANEL_ACTOR),
+        }),
     },
 
     {
@@ -337,7 +346,12 @@ export function createApiRoutes(context: ApiContext): Route[] {
           return badRequest('Durée invalide.');
         }
         const reason = parsed.data.reason ?? 'ajout manuel';
-        return jsonResponse(200, { counter: await counter.addTime(parsed.data.seconds, reason) });
+        return jsonResponse(200, {
+          counter: await manualActions.perform(
+            { action: 'counter.add', seconds: parsed.data.seconds, reason },
+            PANEL_ACTOR,
+          ),
+        });
       },
     },
 
@@ -351,7 +365,10 @@ export function createApiRoutes(context: ApiContext): Route[] {
         }
         const reason = parsed.data.reason ?? 'retrait manuel';
         return jsonResponse(200, {
-          counter: await counter.removeTime(parsed.data.seconds, reason),
+          counter: await manualActions.perform(
+            { action: 'counter.remove', seconds: parsed.data.seconds, reason },
+            PANEL_ACTOR,
+          ),
         });
       },
     },
@@ -365,7 +382,10 @@ export function createApiRoutes(context: ApiContext): Route[] {
           return badRequest('Valeur de départ invalide.');
         }
         return jsonResponse(200, {
-          counter: await counter.setInitialSeconds(parsed.data.seconds),
+          counter: await manualActions.perform(
+            { action: 'counter.initial', seconds: parsed.data.seconds },
+            PANEL_ACTOR,
+          ),
         });
       },
     },
@@ -401,7 +421,11 @@ export function createApiRoutes(context: ApiContext): Route[] {
         }
 
         try {
-          return jsonResponse(200, { schedule: await happyHourSchedule.set(parsed.data) });
+          const schedule = await manualActions.perform(
+            { action: 'happy-hour.schedule', ...parsed.data },
+            PANEL_ACTOR,
+          );
+          return jsonResponse(200, { schedule });
         } catch (error) {
           if (error instanceof InvalidWindowError) {
             return errorResponse(400, 'invalid_schedule', `Plage refusée : ${error.message}.`);
@@ -415,7 +439,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
       method: 'DELETE',
       path: '/api/happy-hour/schedule',
       handler: async () => {
-        await happyHourSchedule.cancel();
+        await manualActions.perform({ action: 'happy-hour.cancel' }, PANEL_ACTOR);
         return jsonResponse(200, { schedule: happyHourSchedule.get() });
       },
     },
@@ -464,7 +488,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
           return badRequest('Nombre d’abonnements invalide.');
         }
 
-        await goals.setSubs(parsed.data.subs);
+        await manualActions.perform({ action: 'goal.set', count: parsed.data.subs }, PANEL_ACTOR);
         return jsonResponse(200, { goal: goals.getSnapshot() });
       },
     },
@@ -478,7 +502,10 @@ export function createApiRoutes(context: ApiContext): Route[] {
           return badRequest('Montant invalide.');
         }
 
-        const { snapshot } = await goals.addSubs(parsed.data.amount);
+        const { snapshot } = await manualActions.perform(
+          { action: 'goal.add', amount: parsed.data.amount },
+          PANEL_ACTOR,
+        );
         return jsonResponse(200, { goal: snapshot });
       },
     },
@@ -492,7 +519,10 @@ export function createApiRoutes(context: ApiContext): Route[] {
           return badRequest('Montant invalide.');
         }
 
-        const { snapshot } = await goals.removeSubs(parsed.data.amount);
+        const { snapshot } = await manualActions.perform(
+          { action: 'goal.remove', amount: parsed.data.amount },
+          PANEL_ACTOR,
+        );
         return jsonResponse(200, { goal: snapshot });
       },
     },
@@ -507,14 +537,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
         }
 
         const { mode } = parsed.data;
-
-        // Le compte change d'unité avec le mode et ne veut plus rien dire : il repart de zéro. Les
-        // paliers restent, au streamer de les relire. Redemander le mode courant n'efface rien.
-        if (config.get().goals.mode !== mode) {
-          await config.update({ goals: { mode, unitLabel: GOAL_MODE_UNIT_LABELS[mode] } });
-          await goals.reset();
-          scoped.info('mode de la barre d’objectif changé', { mode });
-        }
+        await manualActions.perform({ action: 'goal.mode', mode }, PANEL_ACTOR);
 
         return jsonResponse(200, { mode, goal: goals.getSnapshot() });
       },
@@ -524,7 +547,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
       method: 'POST',
       path: '/api/goals/reset',
       handler: async () => {
-        await goals.reset();
+        await manualActions.perform({ action: 'goal.reset' }, PANEL_ACTOR);
         return jsonResponse(200, { goal: goals.getSnapshot() });
       },
     },

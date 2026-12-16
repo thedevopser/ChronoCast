@@ -8,6 +8,8 @@ import type { CounterEventOutcome, CounterService } from '../../src/core/counter
 import type { DomainEvent } from '../../src/core/events/domain-event.js';
 import type { HistoryEntry } from '../../src/core/history/event-history-service.js';
 import type { EventHistoryService } from '../../src/core/history/event-history-service.js';
+import type { ManualActionEntry } from '../../src/core/history/manual-action-entry.js';
+import { createManualActionService } from '../../src/core/app/manual-action-service.js';
 import { normalizeLadder, positionAt } from '../../src/core/goals/goal-ladder.js';
 import type { GoalService, GoalSnapshot, GoalState } from '../../src/core/goals/goal-service.js';
 import type { GoalTier } from '../../src/core/config/schema.js';
@@ -33,6 +35,9 @@ export interface ApiDoubles {
   config: ChronoCastConfig;
   counterState: CounterState;
   historyEntries: HistoryEntry[];
+
+  /** Les gestes manuels consignés, dans l'ordre où ils l'ont été. */
+  recordedActions: ManualActionEntry[];
   twitchStatus: TwitchStatusPayload;
   clientSecret: string | null;
   failTwitch: boolean;
@@ -61,6 +66,7 @@ export function createApiDoubles(): ApiDoubles {
     }),
     counterState: createInitialState({ initialMs: 43_200_000, now: 1_700_000_000_000 }),
     historyEntries: [] as HistoryEntry[],
+    recordedActions: [] as ManualActionEntry[],
     twitchStatus: { status: 'ready' } as TwitchStatusPayload,
     clientSecret: null as string | null,
     failTwitch: false,
@@ -103,10 +109,12 @@ export function createApiDoubles(): ApiDoubles {
     getState: () => doubles.counterState,
     pause: () => {
       calls.push('counter.pause');
+      doubles.counterState = { ...doubles.counterState, status: 'paused' };
       return Promise.resolve(doubles.counterState);
     },
     resume: () => {
       calls.push('counter.resume');
+      doubles.counterState = { ...doubles.counterState, status: 'running' };
       return Promise.resolve(doubles.counterState);
     },
     reset: () => {
@@ -134,7 +142,10 @@ export function createApiDoubles(): ApiDoubles {
 
   const history: EventHistoryService = {
     record: () => Promise.resolve(),
-    recordAction: () => Promise.resolve(),
+    recordAction: (entry: ManualActionEntry) => {
+      doubles.recordedActions.push(entry);
+      return Promise.resolve();
+    },
     list: (limit: number) => {
       calls.push(`history.list:${String(limit)}`);
       return Promise.resolve(doubles.historyEntries.slice(0, limit));
@@ -265,6 +276,21 @@ export function createApiDoubles(): ApiDoubles {
     logger,
   });
 
+  let actionSequence = 0;
+  const manualActions = createManualActionService({
+    counter: counterService,
+    goals,
+    config: configService,
+    happyHourSchedule,
+    history,
+    clock: { now: () => API_NOW, monotonicMs: () => 0 },
+    generateId: () => {
+      actionSequence += 1;
+      return `action-${String(actionSequence)}`;
+    },
+    logger,
+  });
+
   const context: ApiContext = {
     config: configService,
     counter: counterService,
@@ -272,6 +298,7 @@ export function createApiDoubles(): ApiDoubles {
     happyHourSchedule,
     updateNotice,
     history,
+    manualActions,
     logs: ringBuffer,
     twitch,
     system: {

@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 
 import { evaluateChatMessage } from '../chat/command-service.js';
+import { createManualActionService, type ManualActionService } from './manual-action-service.js';
 import { createConfigService, type ConfigService } from '../config/config-service.js';
 import { prepareRawConfig } from '../config/config-migration.js';
 import { withDerivedHappyHourRewards } from '../config/happy-hour-rewards.js';
@@ -318,6 +320,17 @@ export function createApplication(options: ApplicationOptions): Application {
     directory: paths.historyDirectory,
     logger,
     retentionDays: 90,
+  });
+
+  const manualActions: ManualActionService = createManualActionService({
+    counter: counterService,
+    goals: goalService,
+    config: configService,
+    happyHourSchedule,
+    history,
+    clock,
+    generateId: randomUUID,
+    logger,
   });
 
   const tokenStore: TokenStore = createTokenStore({
@@ -687,6 +700,7 @@ export function createApplication(options: ApplicationOptions): Application {
       happyHourSchedule,
       updateNotice,
       history,
+      manualActions,
       logs: ringBuffer,
       twitch: twitchApi,
       system,

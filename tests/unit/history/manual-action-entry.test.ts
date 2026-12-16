@@ -121,6 +121,14 @@ describe('buildManualActionEntry', () => {
     );
   });
 
+  it('accepte un restant fractionnaire, le décompte avançant sur une horloge monotone', () => {
+    const entry = buildManualActionEntry(
+      draft({ effect: { remainingMsAfter: 3_899_987.4, goalCountAfter: null } }),
+    );
+
+    expect(entry.effect.remainingMsAfter).toBe(3_899_987.4);
+  });
+
   it('refuse un restant négatif', () => {
     expect(() =>
       buildManualActionEntry(draft({ effect: { remainingMsAfter: -1, goalCountAfter: null } })),
