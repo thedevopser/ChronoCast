@@ -207,6 +207,7 @@ function start(): void {
       case 'goal':
       case 'twitch:status':
       case 'log':
+      case 'supporters':
       case 'pong':
       case 'error':
         break;

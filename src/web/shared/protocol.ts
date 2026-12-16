@@ -186,9 +186,9 @@ export interface GoalOverlayConfig {
   };
 }
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
-export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal'] as const;
+export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal', 'supporters'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export const DEFAULT_CHANNELS: readonly Channel[] = CHANNELS;
@@ -282,6 +282,25 @@ export interface ErrorMessage {
   readonly message: string;
 }
 
+export interface SupporterLine {
+  readonly id: string;
+  readonly userName: string;
+  readonly type: 'sub' | 'resub' | 'gift' | 'bits';
+  readonly amount: number | null;
+}
+
+export interface SupportersContributor {
+  readonly userId: string;
+  readonly userName: string;
+  readonly points: number;
+}
+
+export interface SupportersMessage {
+  readonly type: 'supporters';
+  readonly recent: readonly SupporterLine[];
+  readonly top: readonly SupportersContributor[];
+}
+
 export type ServerMessage =
   | HelloMessage
   | StateMessage
@@ -291,6 +310,7 @@ export type ServerMessage =
   | LogMessage
   | ConfigMessage
   | GoalMessage
+  | SupportersMessage
   | PongMessage
   | ErrorMessage;
 

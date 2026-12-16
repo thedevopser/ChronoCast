@@ -459,6 +459,7 @@ function start(): void {
       case 'hello':
       case 'twitch:status':
       case 'event':
+      case 'supporters':
       case 'pong':
       case 'error':
         break;

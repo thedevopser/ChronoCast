@@ -168,6 +168,12 @@ describe('plage du Happy Hour', () => {
 });
 
 describe('applyMessage', () => {
+  it('ignore les soutiens diffusés pour la page /supporters', () => {
+    const model = createDashboardModel();
+
+    expect(applyMessage(model, { type: 'supporters', recent: [], top: [] })).toBe(model);
+  });
+
   it('retient le compteur et la version annoncés par hello', () => {
     const model = applyMessage(createDashboardModel(), {
       type: 'hello',

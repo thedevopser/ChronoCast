@@ -3,6 +3,8 @@ import { mkdir } from 'node:fs/promises';
 
 import { evaluateChatMessage } from '../chat/command-service.js';
 import { createManualActionService, type ManualActionService } from './manual-action-service.js';
+import { createSupportersService, type SupportersService } from './supporters-service.js';
+import type { ManualActionGesture } from '../history/manual-action-entry.js';
 import { createConfigService, type ConfigService } from '../config/config-service.js';
 import { prepareRawConfig } from '../config/config-migration.js';
 import { withDerivedHappyHourRewards } from '../config/happy-hour-rewards.js';
@@ -163,8 +165,18 @@ export interface ApplicationOptions {
 
   readonly oauthTimers?: Timers;
 
+  readonly supportersTimers?: Timers;
+
   readonly createOAuthServer?: (router: Router) => ArmableServer;
 }
+
+// Les gestes après lesquels la page /supporters doit se remettre à jour : un test de l'overlay y
+// apparaît, une remise à zéro ou une valeur de départ change le subathon qu'elle montre.
+const SUPPORTERS_CHANGING_ACTIONS: ReadonlySet<ManualActionGesture['action']> = new Set([
+  'overlay.test',
+  'counter.reset',
+  'counter.initial',
+]);
 
 export function createApplication(options: ApplicationOptions): Application {
   const {
@@ -323,6 +335,16 @@ export function createApplication(options: ApplicationOptions): Application {
     retentionDays: 90,
   });
 
+  const supporters: SupportersService = createSupportersService({
+    history,
+    getCounter: () => counterService.getState(),
+    getGoals: () => configService.get().goals,
+    clock,
+    timers: options.supportersTimers ?? options.eventSubTimers,
+    bus,
+    logger,
+  });
+
   const manualActions: ManualActionService = createManualActionService({
     counter: counterService,
     goals: goalService,
@@ -333,6 +355,11 @@ export function createApplication(options: ApplicationOptions): Application {
     clock,
     generateId: randomUUID,
     logger,
+    onTraced: (gesture) => {
+      if (SUPPORTERS_CHANGING_ACTIONS.has(gesture.action)) {
+        supporters.refresh();
+      }
+    },
   });
 
   const tokenStore: TokenStore = createTokenStore({
@@ -417,6 +444,7 @@ export function createApplication(options: ApplicationOptions): Application {
         pointsGained(event, configService.get().goals),
       ),
     );
+    supporters.refresh();
   }
 
   async function ingestNotification(
@@ -519,6 +547,7 @@ export function createApplication(options: ApplicationOptions): Application {
       counter: counterService.getState(),
       twitch: composeTwitchStatus(),
       goal: goalService.getSnapshot(),
+      supporters: supporters.current(),
     }),
     clock,
     timers: hubTimers,
@@ -866,6 +895,7 @@ export function createApplication(options: ApplicationOptions): Application {
       await goalService.start();
       await happyHourSchedule.start();
       await updateNotice.start();
+      await supporters.start();
       hub.start();
 
       httpServer = createHttpServer({
@@ -897,6 +927,7 @@ export function createApplication(options: ApplicationOptions): Application {
       await stopTwitch();
       await wsAdapter.close();
       hub.stop();
+      supporters.stop();
       await httpServer?.stop();
       httpServer = null;
       await counterService.stop();

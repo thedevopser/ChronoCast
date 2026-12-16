@@ -189,6 +189,7 @@ export function applyMessage(model: DashboardModel, message: ServerMessage): Das
       return sameGoal(model.goal, goal) ? model : { ...model, goal };
     }
 
+    case 'supporters':
     case 'log':
     case 'pong':
     case 'error':

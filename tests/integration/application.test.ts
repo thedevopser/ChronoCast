@@ -157,6 +157,13 @@ describe('application complète', () => {
         setTimeout: () => 0,
         clearTimeout: () => undefined,
       },
+      // Sans attente : le regroupement des recalculs se vérifie à part, ici seul le résultat compte.
+      supportersTimers: {
+        setTimeout: (handler) => Number(setTimeout(handler, 0)),
+        clearTimeout: (id) => {
+          clearTimeout(id);
+        },
+      },
       createOAuthServer: (router) => {
         oauthEvents.push('créé');
         oauthRouter = router;
@@ -1801,6 +1808,45 @@ describe('application complète', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(openedSocketUrls).toHaveLength(1);
+    });
+  });
+
+  describe('page des soutiens', () => {
+    function supportersOf(message: Record<string, unknown> | undefined): string[] {
+      const recent = (message?.['recent'] ?? []) as { userName: string }[];
+      return recent.map((line) => line.userName);
+    }
+
+    it('reçoit les soutiens à la connexion, puis chaque nouveau soutien', async () => {
+      await mutate('/api/counter/resume');
+      const page = collect(connectOverlay());
+      await page.waitFor(() => page.ofType('supporters').length > 0, 'soutiens à la connexion');
+      expect(supportersOf(page.ofType('supporters')[0])).toEqual([]);
+
+      await notify('channel.subscribe', channelSubscribe);
+
+      await page.waitFor(
+        () => supportersOf(page.ofType('supporters').at(-1)).length === 1,
+        'soutien diffusé',
+      );
+      expect(page.ofType('supporters').at(-1)?.['top']).toHaveLength(1);
+    });
+
+    it('se vide à la remise à zéro', async () => {
+      await mutate('/api/counter/resume');
+      await notify('channel.subscribe', channelSubscribe);
+      const page = collect(connectOverlay());
+      await page.waitFor(
+        () => supportersOf(page.ofType('supporters').at(-1)).length === 1,
+        'soutien présent',
+      );
+
+      await mutate('/api/counter/reset');
+
+      await page.waitFor(
+        () => supportersOf(page.ofType('supporters').at(-1)).length === 0,
+        'soutiens vidés',
+      );
     });
   });
 
