@@ -192,7 +192,7 @@ export interface GoalOverlayConfig {
   };
 }
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal', 'supporters'] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -248,6 +248,19 @@ export interface HappyHourSchedule {
   readonly endAt: number;
 }
 
+export type FreezeMode = 'freeze' | 'resume';
+
+/**
+ * La plage de gel : `freeze` gèle à `startAt`, `resume` a gelé à sa pose. `holdsPause` dit si la
+ * reprise programmée relancera le compteur.
+ */
+export interface FreezeSchedule {
+  readonly mode: FreezeMode;
+  readonly startAt: number;
+  readonly endAt: number;
+  readonly holdsPause: boolean;
+}
+
 export interface HelloMessage {
   readonly type: 'hello';
   readonly protocolVersion: number;
@@ -259,6 +272,7 @@ export interface HelloMessage {
   readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: HappyHourSchedule | null;
+  readonly freezeSchedule: FreezeSchedule | null;
 }
 
 export interface StateMessage {
@@ -306,6 +320,7 @@ export interface ConfigMessage {
   readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: HappyHourSchedule | null;
+  readonly freezeSchedule: FreezeSchedule | null;
 }
 
 export interface GoalMessage {

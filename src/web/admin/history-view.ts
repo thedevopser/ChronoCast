@@ -35,6 +35,13 @@ export type ManualActionGesture =
   | { readonly action: 'happy-hour.schedule'; readonly startAt: number; readonly endAt: number }
   | { readonly action: 'happy-hour.cancel' }
   | {
+      readonly action: 'freeze.schedule';
+      readonly mode: 'freeze' | 'resume';
+      readonly startAt: number;
+      readonly endAt: number;
+    }
+  | { readonly action: 'freeze.cancel' }
+  | {
       readonly action: 'overlay.test';
       readonly eventType: SupportType;
       readonly userName: string;
@@ -43,6 +50,7 @@ export type ManualActionGesture =
 
 export type ManualActionActor =
   | { readonly origin: 'panel' }
+  | { readonly origin: 'schedule' }
   | { readonly origin: 'chat'; readonly userId: string; readonly userName: string };
 
 export interface ManualActionEntry {
@@ -70,12 +78,21 @@ export interface HistoryFilter {
 }
 
 const PANEL_AUTHOR = 'Panneau';
+const SCHEDULE_AUTHOR = 'Plage programmée';
 
 function authorOf(entry: HistoryEntry): string {
   if (entry.kind === 'support') {
     return entry.userName;
   }
-  return entry.actor.origin === 'chat' ? entry.actor.userName : PANEL_AUTHOR;
+
+  switch (entry.actor.origin) {
+    case 'chat':
+      return entry.actor.userName;
+    case 'schedule':
+      return SCHEDULE_AUTHOR;
+    case 'panel':
+      return PANEL_AUTHOR;
+  }
 }
 
 function matchesType(entry: HistoryEntry, type: string): boolean {
@@ -167,6 +184,8 @@ const ACTION_LABELS: Readonly<Record<ManualActionGesture['action'], string>> = {
   'goal.reset': 'Barre à zéro',
   'happy-hour.schedule': 'Happy Hour programmé',
   'happy-hour.cancel': 'Happy Hour annulé',
+  'freeze.schedule': 'Gel programmé',
+  'freeze.cancel': 'Gel annulé',
   'overlay.test': 'Test de l’overlay',
 };
 
@@ -198,6 +217,7 @@ function describeGesture(
     case 'counter.reset':
     case 'goal.reset':
     case 'happy-hour.cancel':
+    case 'freeze.cancel':
       return '';
     case 'counter.add':
     case 'counter.remove':
@@ -214,6 +234,10 @@ function describeGesture(
       return GOAL_MODE_LABELS[gesture.mode];
     case 'happy-hour.schedule':
       return `de ${formatTime(gesture.startAt)} à ${formatTime(gesture.endAt)}`;
+    case 'freeze.schedule':
+      return gesture.mode === 'resume'
+        ? `reprise à ${formatTime(gesture.endAt)}`
+        : `de ${formatTime(gesture.startAt)} à ${formatTime(gesture.endAt)}`;
     case 'overlay.test':
       return `${EVENT_LABELS[gesture.eventType]} · ${gesture.userName}`;
   }

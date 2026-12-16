@@ -5,6 +5,7 @@ import {
   counterControls,
   createDashboardModel,
   formatGoalCount,
+  freezeScheduleView,
   goalModeView,
   goalsResetNotice,
   happyHourLabels,
@@ -90,6 +91,7 @@ describe('plage du Happy Hour', () => {
       goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour,
       happyHourSchedule,
+      freezeSchedule: null,
     };
   }
 
@@ -108,6 +110,7 @@ describe('plage du Happy Hour', () => {
       goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: false,
       happyHourSchedule: SCHEDULE,
+      freezeSchedule: null,
     });
 
     expect(model.happyHourSchedule).toStrictEqual(SCHEDULE);
@@ -124,6 +127,82 @@ describe('plage du Happy Hour', () => {
     const posed = applyMessage(createDashboardModel(), config(SCHEDULE));
 
     expect(applyMessage(posed, config({ ...SCHEDULE }))).toBe(posed);
+  });
+
+  describe('plage de gel', () => {
+    const FREEZE = { mode: 'freeze', startAt: NOW + 3_600_000, endAt: NOW + 7_200_000, holdsPause: false } as const;
+
+    function freezeConfig(freezeSchedule: typeof FREEZE | null) {
+      return { ...config(null), freezeSchedule };
+    }
+
+    it('n’a aucune plage de gel tant que le serveur n’en annonce pas', () => {
+      expect(createDashboardModel().freezeSchedule).toBeNull();
+    });
+
+    it('suit la plage de gel diffusée, jusqu’à la propriété de la pause', () => {
+      const posed = applyMessage(createDashboardModel(), freezeConfig(FREEZE));
+      expect(posed.freezeSchedule).toStrictEqual(FREEZE);
+
+      const held = applyMessage(posed, freezeConfig({ ...FREEZE, holdsPause: true } as never));
+      expect(held.freezeSchedule?.holdsPause).toBe(true);
+
+      expect(applyMessage(held, freezeConfig(null)).freezeSchedule).toBeNull();
+    });
+
+    it('ne repeint rien quand la plage de gel n’a pas changé', () => {
+      const posed = applyMessage(createDashboardModel(), freezeConfig(FREEZE));
+
+      expect(applyMessage(posed, freezeConfig({ ...FREEZE }))).toBe(posed);
+    });
+  });
+
+  describe('freezeScheduleView', () => {
+    const START = new Date(2026, 9, 14, 4, 30).getTime();
+    const END = new Date(2026, 9, 14, 10, 0).getTime();
+
+    it('propose de programmer quand il n’y a pas de plage de gel', () => {
+      expect(freezeScheduleView(null, NOW)).toStrictEqual({
+        summary: '',
+        canSchedule: true,
+        canCancel: false,
+      });
+    });
+
+    it('annonce un gel à venir, jour compris', () => {
+      const view = freezeScheduleView(
+        { mode: 'freeze', startAt: START, endAt: END, holdsPause: false },
+        NOW,
+      );
+
+      expect(view).toStrictEqual({
+        summary: 'Gel programmé de demain 04:30 à demain 10:00.',
+        canSchedule: false,
+        canCancel: true,
+      });
+    });
+
+    it('dit jusqu’à quand dure un gel qui tient sa pause', () => {
+      const during = new Date(2026, 9, 14, 5, 0).getTime();
+
+      expect(
+        freezeScheduleView({ mode: 'freeze', startAt: START, endAt: END, holdsPause: true }, during)
+          .summary,
+      ).toBe('Gelé jusqu’à 10:00 : le compteur repartira seul.');
+      expect(
+        freezeScheduleView({ mode: 'resume', startAt: NOW, endAt: END, holdsPause: true }, NOW)
+          .summary,
+      ).toBe('Gelé jusqu’à demain 10:00 : le compteur repartira seul.');
+    });
+
+    it('prévient qu’un compteur repris en main ne sera pas relancé', () => {
+      const during = new Date(2026, 9, 14, 5, 0).getTime();
+
+      expect(
+        freezeScheduleView({ mode: 'freeze', startAt: START, endAt: END, holdsPause: false }, during)
+          .summary,
+      ).toBe('La plage s’efface à 10:00 sans relancer le compteur : il est entre vos mains.');
+    });
   });
 
   describe('happyHourScheduleView', () => {
@@ -185,6 +264,7 @@ describe('applyMessage', () => {
       goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: false,
       happyHourSchedule: null,
+      freezeSchedule: null,
     });
 
     expect(model.appVersion).toBe('0.1.0');
@@ -202,6 +282,7 @@ describe('applyMessage', () => {
       goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: true,
       happyHourSchedule: null,
+      freezeSchedule: null,
     });
 
     expect(model.happyHour).toBe(true);
@@ -214,11 +295,12 @@ describe('applyMessage', () => {
       goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: true,
       happyHourSchedule: null,
+      freezeSchedule: null,
     });
 
     expect(active.happyHour).toBe(true);
 
-    const éteint = applyMessage(active, { type: 'config', overlay: {} as never, goalOverlay: {} as never, supportersOverlay: {} as never, happyHour: false, happyHourSchedule: null });
+    const éteint = applyMessage(active, { type: 'config', overlay: {} as never, goalOverlay: {} as never, supportersOverlay: {} as never, happyHour: false, happyHourSchedule: null, freezeSchedule: null });
 
     expect(éteint.happyHour).toBe(false);
   });

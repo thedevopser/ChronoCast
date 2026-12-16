@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 
 import { evaluateChatMessage } from '../chat/command-service.js';
-import { createManualActionService, type ManualActionService } from './manual-action-service.js';
+import {
+  createManualActionService,
+  SCHEDULE_ACTOR,
+  type ManualActionService,
+} from './manual-action-service.js';
 import { createSupportersService, type SupportersService } from './supporters-service.js';
 import type { ManualActionGesture } from '../history/manual-action-entry.js';
 import { createConfigService, type ConfigService } from '../config/config-service.js';
@@ -18,6 +22,12 @@ import {
 import type { CounterState } from '../counter/counter-state.js';
 import { createDedupCache, type DedupCache } from '../dedup/dedup-cache.js';
 import type { DomainEvent } from '../events/domain-event.js';
+import {
+  createFreezeSchedule,
+  parseFreezeState,
+  type FreezeSchedule,
+  type FreezeState,
+} from '../freeze/freeze-schedule.js';
 import {
   createHappyHourSchedule,
   parseScheduleState,
@@ -115,6 +125,7 @@ const COUNTER_FILE = 'counter.json';
 const GOALS_FILE = 'goals.json';
 
 const HAPPY_HOUR_SCHEDULE_FILE = 'happy-hour-schedule.json';
+const FREEZE_SCHEDULE_FILE = 'freeze-schedule.json';
 
 const UPDATE_NOTICE_FILE = 'update-notice.json';
 
@@ -176,6 +187,13 @@ const SUPPORTERS_CHANGING_ACTIONS: ReadonlySet<ManualActionGesture['action']> = 
   'overlay.test',
   'counter.reset',
   'counter.initial',
+]);
+
+// Un geste sur l'état du compteur, fait par un autre que la plage, reprend la main sur son gel.
+const FREEZE_HANDOVER_ACTIONS: ReadonlySet<ManualActionGesture['action']> = new Set([
+  'counter.pause',
+  'counter.resume',
+  'counter.reset',
 ]);
 
 export function createApplication(options: ApplicationOptions): Application {
@@ -279,6 +297,7 @@ export function createApplication(options: ApplicationOptions): Application {
         ticker.start(intervalMs, () => {
           onTick();
           happyHourSchedule.tick();
+          freezeSchedule.tick();
         });
       },
       stop: () => {
@@ -316,6 +335,27 @@ export function createApplication(options: ApplicationOptions): Application {
     logger: logger.child('happy-hour'),
   });
 
+  const freezeSchedule: FreezeSchedule = createFreezeSchedule({
+    store: createAtomicJsonStore<FreezeState | null>({
+      filePath: paths.resolveDataFile(FREEZE_SCHEDULE_FILE),
+      parse: parseFreezeState,
+      createDefault: () => null,
+      logger: logger.child('freeze-store'),
+    }),
+    clock,
+    getStatus: () => counterService.getState().status,
+    pause: async () => {
+      await manualActions.perform({ action: 'counter.pause' }, SCHEDULE_ACTOR);
+    },
+    resume: async () => {
+      await manualActions.perform({ action: 'counter.resume' }, SCHEDULE_ACTOR);
+    },
+    onChange: () => {
+      hub.publishConfig();
+    },
+    logger: logger.child('freeze'),
+  });
+
   const goalService: GoalService = createGoalService({
     store: createAtomicJsonStore<GoalState | null>({
       filePath: paths.resolveDataFile(GOALS_FILE),
@@ -350,14 +390,18 @@ export function createApplication(options: ApplicationOptions): Application {
     goals: goalService,
     config: configService,
     happyHourSchedule,
+    freezeSchedule,
     history,
     creditEvent: (event) => creditEvent(event),
     clock,
     generateId: randomUUID,
     logger,
-    onTraced: (gesture) => {
+    onTraced: (gesture, actor) => {
       if (SUPPORTERS_CHANGING_ACTIONS.has(gesture.action)) {
         supporters.refresh();
+      }
+      if (actor.origin !== SCHEDULE_ACTOR.origin && FREEZE_HANDOVER_ACTIONS.has(gesture.action)) {
+        void freezeSchedule.release();
       }
     },
   });
@@ -543,6 +587,7 @@ export function createApplication(options: ApplicationOptions): Application {
     bus,
     getConfig: () => configService.get(),
     getHappyHourSchedule: () => happyHourSchedule.get(),
+    getFreezeSchedule: () => freezeSchedule.get(),
     getSnapshot: () => ({
       counter: counterService.getState(),
       twitch: composeTwitchStatus(),
@@ -747,6 +792,7 @@ export function createApplication(options: ApplicationOptions): Application {
       counter: counterService,
       goals: goalService,
       happyHourSchedule,
+      freezeSchedule,
       updateNotice,
       history,
       manualActions,
@@ -894,6 +940,7 @@ export function createApplication(options: ApplicationOptions): Application {
       await counterService.start();
       await goalService.start();
       await happyHourSchedule.start();
+      await freezeSchedule.start();
       await updateNotice.start();
       await supporters.start();
       hub.start();

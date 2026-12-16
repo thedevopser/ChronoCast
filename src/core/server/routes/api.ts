@@ -9,6 +9,7 @@ import type { CounterService } from '../../counter/counter-service.js';
 import type { DomainEvent, DomainEventType } from '../../events/domain-event.js';
 import { normalizeLadder } from '../../goals/goal-ladder.js';
 import type { GoalService } from '../../goals/goal-service.js';
+import type { FreezeSchedule } from '../../freeze/freeze-schedule.js';
 import type { HappyHourSchedule } from '../../happy-hour/happy-hour-schedule.js';
 import { InvalidWindowError } from '../../schedule/one-shot-window.js';
 import type { UpdateNotice } from '../../update/update-notice.js';
@@ -53,6 +54,7 @@ export interface ApiContext {
   readonly counter: CounterService;
   readonly goals: GoalService;
   readonly happyHourSchedule: HappyHourSchedule;
+  readonly freezeSchedule: FreezeSchedule;
   readonly updateNotice: UpdateNotice;
   readonly history: EventHistoryService;
   readonly manualActions: ManualActionService;
@@ -108,6 +110,13 @@ const scheduleSchema = z.object({
   startAt: z.number().int().nonnegative(),
   endAt: z.number().int().nonnegative(),
 });
+
+const timestamp = z.number().int().nonnegative();
+
+const freezeSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('freeze'), startAt: timestamp, endAt: timestamp }),
+  z.object({ mode: z.literal('resume'), endAt: timestamp }),
+]);
 
 const configPatchSchema = z.object({
   config: z.record(z.string(), z.unknown()).optional(),
@@ -178,6 +187,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
     counter,
     goals,
     happyHourSchedule,
+    freezeSchedule,
     updateNotice,
     previewGoal,
     history,
@@ -442,6 +452,47 @@ export function createApiRoutes(context: ApiContext): Route[] {
       handler: async () => {
         await manualActions.perform({ action: 'happy-hour.cancel' }, PANEL_ACTOR);
         return jsonResponse(200, { schedule: happyHourSchedule.get() });
+      },
+    },
+
+    {
+      method: 'GET',
+      path: '/api/counter/freeze',
+      handler: () => Promise.resolve(jsonResponse(200, { freeze: freezeSchedule.get() })),
+    },
+
+    {
+      method: 'PUT',
+      path: '/api/counter/freeze',
+      handler: async (request) => {
+        const parsed = freezeSchema.safeParse(parseJsonBody(request));
+        if (!parsed.success) {
+          return badRequest(
+            'Gel refusé : un mode (« freeze » ou « resume ») et des horodatages entiers attendus.',
+          );
+        }
+
+        try {
+          const freeze = await manualActions.perform(
+            { action: 'freeze.schedule', ...parsed.data },
+            PANEL_ACTOR,
+          );
+          return jsonResponse(200, { freeze });
+        } catch (error) {
+          if (error instanceof InvalidWindowError) {
+            return errorResponse(400, 'invalid_schedule', `Gel refusé : ${error.message}.`);
+          }
+          throw error;
+        }
+      },
+    },
+
+    {
+      method: 'DELETE',
+      path: '/api/counter/freeze',
+      handler: async () => {
+        await manualActions.perform({ action: 'freeze.cancel' }, PANEL_ACTOR);
+        return jsonResponse(200, { freeze: freezeSchedule.get() });
       },
     },
 

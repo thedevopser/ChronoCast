@@ -19,6 +19,7 @@ interface FakeSocket {
 const sockets: FakeSocket[] = [];
 const requests: { method: string; url: string; body: string | null }[] = [];
 let scheduleResponse: () => Response = () => new Response('{"schedule":null}', { status: 200 });
+let freezeResponse: () => Response = () => new Response('{"freeze":null}', { status: 200 });
 let pendingNotice: unknown = { goalsReset: { previousCount: 37 } };
 let servedHistory: unknown[] = [];
 let servedSummary: unknown = null;
@@ -67,6 +68,7 @@ const HELLO = {
   supportersOverlay: DEFAULT_CONFIG.supporters,
   happyHour: false,
   happyHourSchedule: null,
+  freezeSchedule: null,
 };
 
 // La page réelle du panneau, chargée une fois pour tout le fichier.
@@ -115,6 +117,9 @@ beforeAll(async () => {
 
     if (input === '/api/happy-hour/schedule') {
       return Promise.resolve(scheduleResponse());
+    }
+    if (input === '/api/counter/freeze') {
+      return Promise.resolve(freezeResponse());
     }
     if (input === '/api/update-notice') {
       return Promise.resolve(json({ notice: pendingNotice }));
@@ -191,6 +196,7 @@ describe('carte Happy Hour du tableau de bord', () => {
       supportersOverlay: DEFAULT_CONFIG.supporters,
       happyHour: false,
       happyHourSchedule: { startAt: now + 3_600_000, endAt: now + 7_200_000 },
+      freezeSchedule: null,
     });
     await settle();
 
@@ -221,6 +227,93 @@ describe('carte Happy Hour du tableau de bord', () => {
   });
 });
 
+describe('carte « Programmer un gel » du tableau de bord', () => {
+  function lastPut(): { url: string; body: Record<string, unknown> } | undefined {
+    const put = requests.filter((request) => request.method === 'PUT').at(-1);
+    return put === undefined
+      ? undefined
+      : { url: put.url, body: JSON.parse(put.body ?? '{}') as Record<string, unknown> };
+  }
+
+  it('se trouve sur le tableau de bord', () => {
+    expect(element('#view-dashboard').contains(element('#freeze-card'))).toBe(true);
+  });
+
+  it('envoie un gel à deux heures', async () => {
+    field('#freeze-start').value = '04:30';
+    field('#freeze-end').value = '10:00';
+
+    element('#freeze-schedule').click();
+    await settle();
+
+    expect(lastPut()?.url).toBe('/api/counter/freeze');
+    expect(lastPut()?.body).toMatchObject({
+      mode: 'freeze',
+      startAt: expect.any(Number) as number,
+      endAt: expect.any(Number) as number,
+    });
+  });
+
+  it('envoie la reprise seule, sans début', async () => {
+    field('#freeze-resume-at').value = '10:00';
+
+    element('#freeze-resume').click();
+    await settle();
+
+    expect(lastPut()?.url).toBe('/api/counter/freeze');
+    expect(lastPut()?.body).toStrictEqual({ mode: 'resume', endAt: expect.any(Number) as number });
+  });
+
+  it('demande une heure plutôt que d’envoyer une saisie vide', async () => {
+    const before = requests.length;
+    field('#freeze-resume-at').value = '';
+
+    element('#freeze-resume').click();
+    await settle();
+
+    expect(requests.length).toBe(before);
+    expect(element('#freeze-error').textContent).not.toBe('');
+  });
+
+  it('écrit le refus de l’API à côté des champs', async () => {
+    freezeResponse = () =>
+      json({ error: 'Gel refusé : la fin doit être dans le futur.', code: 'invalid_schedule' }, 400);
+    field('#freeze-resume-at').value = '10:00';
+
+    element('#freeze-resume').click();
+    await settle();
+
+    expect(element('#freeze-error').textContent).toContain('Gel refusé');
+    freezeResponse = () => json({ freeze: null });
+  });
+
+  it('affiche la plage diffusée, masque les formulaires et propose l’annulation', async () => {
+    const now = Date.now();
+    deliver({
+      ...HELLO,
+      type: 'config',
+      freezeSchedule: { mode: 'resume', startAt: now, endAt: now + 3_600_000, holdsPause: true },
+    });
+    await settle();
+
+    const summary = element('#freeze-summary');
+    expect(summary.hidden).toBe(false);
+    expect(summary.textContent).toContain('Gelé jusqu’à');
+    expect(element('#freeze-form').hidden).toBe(true);
+    expect(element('#freeze-cancel-row').hidden).toBe(false);
+
+    element('#freeze-cancel').click();
+    await settle();
+    expect(requests.at(-1)).toMatchObject({ method: 'DELETE', url: '/api/counter/freeze' });
+
+    deliver({ ...HELLO, type: 'config' });
+    await settle();
+    expect(element('#freeze-form').hidden).toBe(false);
+    expect(element('#freeze-cancel-row').hidden).toBe(true);
+    expect(summary.hidden).toBe(true);
+  });
+});
+
 describe('vue Happy Hour', () => {
   const view = (): HTMLElement => element('#view-happy-hour');
 
@@ -236,7 +329,7 @@ describe('vue Happy Hour', () => {
     for (const selector of ['#happy-hour-schedule-form', '#happy-hour-cancel', '#happy-hour-schedule-error']) {
       expect(view().contains(element(selector)), selector).toBe(true);
     }
-    expect(element('#view-dashboard').querySelector('input[type="time"]')).toBeNull();
+    expect(element('#view-dashboard').querySelector('#happy-hour-start, #happy-hour-end')).toBeNull();
   });
 
   it('porte le barème Happy Hour, que la vue Barème ne montre plus', () => {
@@ -290,6 +383,7 @@ describe('vue Happy Hour', () => {
       type: 'config',
       happyHour: true,
       happyHourSchedule: { startAt: now - 60_000, endAt: now + 3_600_000 },
+      freezeSchedule: null,
     });
     await settle();
 

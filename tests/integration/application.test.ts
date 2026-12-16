@@ -1426,6 +1426,153 @@ describe('application complète', () => {
     });
   });
 
+  describe('gel programmé', () => {
+    const MINUTE = 60_000;
+
+    function freeze(method: 'PUT' | 'DELETE', body?: unknown): Promise<Response> {
+      return api('/api/counter/freeze', {
+        method,
+        headers: { [CSRF_HEADER]: application.getCsrfToken() },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    }
+
+    async function status(): Promise<string> {
+      const state = (await (await api('/api/state')).json()) as { counter: { status: string } };
+      return state.counter.status;
+    }
+
+    async function currentFreeze(): Promise<Record<string, unknown> | null> {
+      return ((await (await api('/api/counter/freeze')).json()) as {
+        freeze: Record<string, unknown> | null;
+      }).freeze;
+    }
+
+    async function tickUntilFreezeGone(): Promise<void> {
+      const deadline = Date.now() + 2_000;
+      while ((await currentFreeze()) !== null) {
+        ticker.tick();
+        if (Date.now() > deadline) {
+          throw new Error('plage de gel jamais effacée');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+
+    async function tickUntilStatus(expected: string): Promise<void> {
+      const deadline = Date.now() + 2_000;
+      while ((await status()) !== expected) {
+        ticker.tick();
+        if (Date.now() > deadline) {
+          throw new Error(`compteur jamais passé à ${expected}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+
+    async function scheduleActions(): Promise<Record<string, unknown>[]> {
+      const history = (await (await api('/api/history')).json()) as {
+        entries: Record<string, unknown>[];
+      };
+      return history.entries.filter(
+        (entry) => (entry['actor'] as { origin?: string } | undefined)?.origin === 'schedule',
+      );
+    }
+
+    it('gèle le compteur à l’heure dite puis le relance, en signant les deux gestes', async () => {
+      await mutate('/api/counter/resume');
+      const now = Date.now();
+      expect(
+        (await freeze('PUT', { mode: 'freeze', startAt: now + 10 * MINUTE, endAt: now + 70 * MINUTE }))
+          .status,
+      ).toBe(200);
+
+      clockOffsetMs = 11 * MINUTE;
+      await tickUntilStatus('paused');
+
+      clockOffsetMs = 71 * MINUTE;
+      await tickUntilStatus('running');
+      await tickUntilFreezeGone();
+
+      const gestures = (await scheduleActions()).map(
+        (entry) => (entry['gesture'] as { action: string }).action,
+      );
+      expect(gestures.sort()).toEqual(['counter.pause', 'counter.resume']);
+    });
+
+    it('lève à l’heure dite une pause qu’on lui a confiée', async () => {
+      await mutate('/api/counter/resume');
+      await mutate('/api/counter/pause');
+
+      await freeze('PUT', { mode: 'resume', endAt: Date.now() + 60 * MINUTE });
+      expect((await currentFreeze())?.['holdsPause']).toBe(true);
+
+      clockOffsetMs = 61 * MINUTE;
+      await tickUntilStatus('running');
+    });
+
+    it('rend la main au diffuseur qui relance puis remet en pause depuis le chat', async () => {
+      await api('/api/config', {
+        method: 'PATCH',
+        headers: { [CSRF_HEADER]: application.getCsrfToken() },
+        body: JSON.stringify({ config: { twitch: { enableChatCommands: true } } }),
+      });
+      await mutate('/api/counter/resume');
+      await freeze('PUT', { mode: 'resume', endAt: Date.now() + 60 * MINUTE });
+
+      await notify('channel.chat.message', chatMessageBroadcasterResume, 'msg-reprise');
+      await notify('channel.chat.message', chatMessageBroadcasterPause, 'msg-pause');
+      expect((await currentFreeze())?.['holdsPause']).toBe(false);
+
+      clockOffsetMs = 61 * MINUTE;
+      await tickUntilFreezeGone();
+      expect(await status()).toBe('paused');
+    });
+
+    it('garde sa pause au redémarrage et la lève à l’heure dite', async () => {
+      await mutate('/api/counter/resume');
+      await freeze('PUT', { mode: 'resume', endAt: Date.now() + 60 * MINUTE });
+      await application.stop();
+
+      clockOffsetMs = 61 * MINUTE;
+      application = build();
+      port = await application.start();
+
+      expect(await status()).toBe('running');
+      expect(await currentFreeze()).toBeNull();
+    });
+
+    it('annonce la plage aux panneaux ouverts, à la connexion puis à chaque changement', async () => {
+      await mutate('/api/counter/resume');
+      const endAt = Date.now() + 60 * MINUTE;
+      await freeze('PUT', { mode: 'resume', endAt });
+
+      const panel = collect(connectOverlay());
+      await panel.waitFor(() => panel.ofType('hello').length > 0, 'accueil');
+      expect(panel.ofType('hello')[0]?.['freezeSchedule']).toMatchObject({
+        mode: 'resume',
+        endAt,
+        holdsPause: true,
+      });
+
+      await freeze('DELETE');
+      await panel.waitFor(
+        () => panel.ofType('config').some((message) => message['freezeSchedule'] === null),
+        'annulation diffusée',
+      );
+    });
+
+    it('annule sans relancer le compteur', async () => {
+      await mutate('/api/counter/resume');
+      await freeze('PUT', { mode: 'resume', endAt: Date.now() + 60 * MINUTE });
+
+      expect((await freeze('DELETE')).status).toBe(200);
+
+      expect(await currentFreeze()).toBeNull();
+      expect(await status()).toBe('paused');
+    });
+  });
+
   describe('barre d’objectif : modes et mises à jour', () => {
     async function restart(): Promise<void> {
       await application.stop();

@@ -4,11 +4,12 @@ import type { CounterChangeOrigin, TwitchConnectionStatus } from '../app/app-eve
 import type { GoalOverlayConfig, OverlayConfig, SupportersConfig } from '../config/schema.js';
 import type { CounterState } from '../counter/counter-state.js';
 import type { DomainEvent } from '../events/domain-event.js';
+import type { FreezeView } from '../freeze/freeze-schedule.js';
 import type { LogRecord } from '../logging/logger.js';
 import type { OneShotWindow } from '../schedule/one-shot-window.js';
 import type { SupportersFeed } from '../summary/supporters-feed.js';
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal', 'supporters'] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -36,6 +37,10 @@ export interface HelloMessage {
   // La plage programmée, ou `null`. Elle voyage avec la configuration bien qu'elle n'en fasse pas
   // partie : c'est le même geste du panneau qui a besoin des deux.
   readonly happyHourSchedule: OneShotWindow | null;
+
+  // La plage de gel et la propriété de sa pause, ou `null` : le panneau dit si la reprise
+  // programmée relancera le compteur.
+  readonly freezeSchedule: FreezeView | null;
 }
 
 export interface StateMessage {
@@ -83,6 +88,7 @@ export interface ConfigMessage {
   readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: OneShotWindow | null;
+  readonly freezeSchedule: FreezeView | null;
 }
 
 export interface GoalMessage {

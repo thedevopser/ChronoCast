@@ -5,6 +5,7 @@ import type { ChronoCastConfig, GoalTier } from '../config/schema.js';
 import type { CounterState } from '../counter/counter-state.js';
 import type { GoalSnapshot } from '../goals/goal-service.js';
 import type { Logger, LogRecord } from '../logging/logger.js';
+import type { FreezeView } from '../freeze/freeze-schedule.js';
 import type { OneShotWindow } from '../schedule/one-shot-window.js';
 import type { SupportersFeed } from '../summary/supporters-feed.js';
 import {
@@ -74,6 +75,7 @@ export interface WsHubOptions {
   readonly bus: EventBus<AppEvents>;
   readonly getConfig: () => ChronoCastConfig;
   readonly getHappyHourSchedule: () => OneShotWindow | null;
+  readonly getFreezeSchedule: () => FreezeView | null;
   readonly getSnapshot: () => HubSnapshot;
   readonly clock: Clock;
   readonly timers: HubTimers;
@@ -105,6 +107,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
     bus,
     getConfig,
     getHappyHourSchedule,
+    getFreezeSchedule,
     getSnapshot,
     clock,
     timers,
@@ -352,6 +355,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
         supportersOverlay: getConfig().supporters,
         happyHour: getConfig().rewards.happyHour,
         happyHourSchedule: getHappyHourSchedule(),
+        freezeSchedule: getFreezeSchedule(),
       });
 
       sendTo(client, snapshotMessage());
@@ -382,6 +386,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
         supportersOverlay: getConfig().supporters,
         happyHour: getConfig().rewards.happyHour,
         happyHourSchedule: getHappyHourSchedule(),
+        freezeSchedule: getFreezeSchedule(),
       });
     },
   };

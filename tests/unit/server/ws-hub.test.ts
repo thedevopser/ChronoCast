@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG } from '../../../src/core/config/defaults.js';
 import { configSchema, type ChronoCastConfig } from '../../../src/core/config/schema.js';
 import { createInitialState, type CounterState } from '../../../src/core/counter/counter-state.js';
 import { positionAt } from '../../../src/core/goals/goal-ladder.js';
+import type { FreezeView } from '../../../src/core/freeze/freeze-schedule.js';
 import type { GoalSnapshot } from '../../../src/core/goals/goal-service.js';
 import type { SupportersFeed } from '../../../src/core/summary/supporters-feed.js';
 import { createLogger, type LogSink } from '../../../src/core/logging/logger.js';
@@ -55,6 +56,7 @@ describe('createWsHub', () => {
   let timers: ReturnType<typeof createTimersDouble>;
   let config: ChronoCastConfig;
   let schedule: { startAt: number; endAt: number } | null;
+  let freeze: FreezeView | null;
   let counter: CounterState;
   let goal: GoalSnapshot;
   let supporters: SupportersFeed;
@@ -70,6 +72,7 @@ describe('createWsHub', () => {
     timers = createTimersDouble();
     config = DEFAULT_CONFIG;
     schedule = null;
+    freeze = null;
     counter = createInitialState({ initialMs: 43_200_000, now: 1_000 });
     goal = {
       subs: 7,
@@ -87,6 +90,7 @@ describe('createWsHub', () => {
       bus,
       getConfig: () => config,
       getHappyHourSchedule: () => schedule,
+      getFreezeSchedule: () => freeze,
       getSnapshot: () => ({ counter, twitch: { status: 'ready' }, goal, supporters }),
       clock: { now: () => 1_000, monotonicMs: () => monotonic },
       timers: timers.timers,
@@ -134,6 +138,7 @@ describe('createWsHub', () => {
         bus,
         getConfig: () => config,
         getHappyHourSchedule: () => schedule,
+      getFreezeSchedule: () => freeze,
         getSnapshot: () => ({
           counter,
           twitch: { status: 'ready', missingScopes: ['user:read:chat', 'user:bot'] },
@@ -165,6 +170,7 @@ describe('createWsHub', () => {
         bus,
         getConfig: () => config,
         getHappyHourSchedule: () => schedule,
+      getFreezeSchedule: () => freeze,
         getSnapshot: () => ({ counter, twitch: { status: 'ready' }, goal, supporters }),
         clock: { now: () => 1_000, monotonicMs: () => monotonic },
         timers: timers.timers,
@@ -211,6 +217,16 @@ describe('createWsHub', () => {
       const serialized = JSON.stringify(client.sent[0]);
       expect(serialized).not.toContain('subWeights');
       expect(serialized).not.toContain('Je me rase la tête');
+    });
+
+    it('annonce dès l’accueil la plage de gel, ou son absence', () => {
+      hub.accept(client.socket, {});
+      expect(client.sent[0]).toMatchObject({ type: 'hello', freezeSchedule: null });
+
+      freeze = { mode: 'freeze', startAt: 2_000, endAt: 3_000, holdsPause: false };
+      const other = createSocketDouble();
+      hub.accept(other.socket, {});
+      expect(other.sent[0]).toMatchObject({ type: 'hello', freezeSchedule: freeze });
     });
 
     it('annonce dès l’accueil la plage programmée du Happy Hour, ou son absence', () => {
@@ -454,6 +470,23 @@ describe('createWsHub', () => {
       hub.publishConfig();
 
       expect(messagesOfType(client, 'config')[0]?.['goalOverlay']).toMatchObject({ fontSize: 64 });
+    });
+
+    it('diffuse la plage de gel à chaque changement', () => {
+      freeze = { mode: 'resume', startAt: 1_000, endAt: 3_000, holdsPause: true };
+      hub.publishConfig();
+
+      freeze = null;
+      hub.publishConfig();
+
+      const messages = messagesOfType(client, 'config');
+      expect(messages[0]?.['freezeSchedule']).toStrictEqual({
+        mode: 'resume',
+        startAt: 1_000,
+        endAt: 3_000,
+        holdsPause: true,
+      });
+      expect(messages[1]?.['freezeSchedule']).toBeNull();
     });
 
     it('diffuse la plage du Happy Hour à chaque changement', () => {

@@ -37,6 +37,7 @@ function createHarness(
     creditEvent?: (event: DomainEvent) => Promise<CounterEventOutcome>;
   } = {},
   traced: string[] = [],
+  tracedActors: string[] = [],
 ): Harness {
   const doubles = createApiDoubles();
   const traces: ManualActionEntry[] = [];
@@ -56,6 +57,7 @@ function createHarness(
     goals: doubles.context.goals,
     config: doubles.context.config,
     happyHourSchedule: doubles.context.happyHourSchedule,
+    freezeSchedule: doubles.context.freezeSchedule,
     history,
     creditEvent:
       overrides.creditEvent ??
@@ -66,8 +68,9 @@ function createHarness(
           state: doubles.counterState,
         });
       }),
-    onTraced: (gesture) => {
+    onTraced: (gesture, actor) => {
       traced.push(gesture.action);
+      tracedActors.push(actor.origin);
     },
     clock: { now: () => RECORDED_AT, monotonicMs: () => 0 },
     generateId: () => {
@@ -344,6 +347,62 @@ describe('createManualActionService', () => {
     await harness.service.perform({ action: 'counter.pause' }, PANEL_ACTOR);
 
     expect(traced).toEqual(['counter.reset']);
+  });
+
+  it('dit qui a fait le geste consigné', async () => {
+    const tracedActors: string[] = [];
+    harness = createHarness({}, [], tracedActors);
+
+    await harness.service.perform({ action: 'counter.reset' }, { origin: 'schedule' });
+    await harness.service.perform({ action: 'counter.reset' }, PANEL_ACTOR);
+
+    expect(tracedActors).toEqual(['schedule', 'panel']);
+  });
+
+  describe('gel programmé', () => {
+    const FREEZE = { mode: 'freeze', startAt: API_NOW + 60_000, endAt: API_NOW + 3_660_000 } as const;
+
+    it('trace la plage de gel avec son mode et ses deux bornes', async () => {
+      const posted = await harness.service.perform({ action: 'freeze.schedule', ...FREEZE }, PANEL_ACTOR);
+
+      expect(posted).toEqual({ ...FREEZE, holdsPause: false });
+      expect(harness.traces[0]).toMatchObject({
+        actor: { origin: 'panel' },
+        gesture: { action: 'freeze.schedule', ...FREEZE },
+        effect: { remainingMsAfter: null, goalCountAfter: null },
+      });
+    });
+
+    it('trace la reprise seule avec l’heure de pose comme début', async () => {
+      await harness.service.perform(
+        { action: 'freeze.schedule', mode: 'resume', endAt: API_NOW + 60_000 },
+        PANEL_ACTOR,
+      );
+
+      expect(harness.traces.at(-1)?.gesture).toEqual({
+        action: 'freeze.schedule',
+        mode: 'resume',
+        startAt: API_NOW,
+        endAt: API_NOW + 60_000,
+      });
+    });
+
+    it('ne trace pas une plage de gel refusée', async () => {
+      await expect(
+        harness.service.perform(
+          { action: 'freeze.schedule', mode: 'resume', endAt: API_NOW - 1 },
+          PANEL_ACTOR,
+        ),
+      ).rejects.toThrow();
+
+      expect(harness.traces).toEqual([]);
+    });
+
+    it('trace l’annulation du gel', async () => {
+      await harness.service.perform({ action: 'freeze.cancel' }, PANEL_ACTOR);
+
+      expect(harness.traces[0]?.gesture).toEqual({ action: 'freeze.cancel' });
+    });
   });
 
   it('donne à chaque trace son propre identifiant', async () => {

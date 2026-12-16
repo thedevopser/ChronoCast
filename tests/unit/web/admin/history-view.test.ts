@@ -236,6 +236,12 @@ describe('describeEntry', () => {
     });
   });
 
+  it('signe de la plage programmée ce qu’elle a fait', () => {
+    const described = describeEntry(action({ actor: { origin: 'schedule' } }), formatTime);
+
+    expect(described.title).toBe('Plage programmée');
+  });
+
   it('signe un geste du chat du pseudo de son auteur', () => {
     const described = describeEntry(
       action({ actor: { origin: 'chat', userId: '42', userName: 'Modo_Utile' } }),
@@ -260,6 +266,9 @@ describe('describeEntry', () => {
     [{ action: 'goal.reset' }, { remainingMsAfter: null, goalCountAfter: 0 }, 'Barre à zéro', '', 'barre : 0'],
     [{ action: 'happy-hour.schedule', startAt: 10, endAt: 20 }, { remainingMsAfter: null, goalCountAfter: null }, 'Happy Hour programmé', 'de t10 à t20', ''],
     [{ action: 'happy-hour.cancel' }, { remainingMsAfter: null, goalCountAfter: null }, 'Happy Hour annulé', '', ''],
+    [{ action: 'freeze.schedule', mode: 'freeze', startAt: 10, endAt: 20 }, { remainingMsAfter: null, goalCountAfter: null }, 'Gel programmé', 'de t10 à t20', ''],
+    [{ action: 'freeze.schedule', mode: 'resume', startAt: 10, endAt: 20 }, { remainingMsAfter: null, goalCountAfter: null }, 'Gel programmé', 'reprise à t20', ''],
+    [{ action: 'freeze.cancel' }, { remainingMsAfter: null, goalCountAfter: null }, 'Gel annulé', '', ''],
     [{ action: 'overlay.test', eventType: 'bits', userName: 'Essai', rewardSeconds: 0.6 }, { remainingMsAfter: 3_600_600, goalCountAfter: 8 }, 'Test de l’overlay', 'Bits · Essai', '+0,6 s'],
   ] as const)('décrit le geste %o', (gesture, effect, scope, detail, outcome) => {
     expect(describeEntry(action({ gesture, effect }), formatTime)).toMatchObject({

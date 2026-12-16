@@ -92,6 +92,7 @@ describe('createWsAdapter', () => {
       bus,
       getConfig: () => DEFAULT_CONFIG,
       getHappyHourSchedule: () => null,
+      getFreezeSchedule: () => null,
       getSnapshot: () => ({
         counter: createInitialState({ initialMs: 43_200_000, now: 1_000 }),
         twitch: { status: 'ready' },
