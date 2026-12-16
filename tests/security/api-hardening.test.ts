@@ -21,11 +21,13 @@ const NO_STATIC: StaticHandler = {
 const MUTATIONS: readonly (readonly [string, string])[] = [
   ['PATCH', '/api/config'],
   ['PUT', '/api/happy-hour/schedule'],
+  ['PUT', '/api/counter/freeze'],
   ['POST', '/api/goals/mode'],
   ['POST', '/api/goals/add'],
   ['POST', '/api/goals/remove'],
   ['POST', '/api/update-notice/acknowledge'],
   ['DELETE', '/api/happy-hour/schedule'],
+  ['DELETE', '/api/counter/freeze'],
   ['POST', '/api/config/import'],
   ['POST', '/api/counter/pause'],
   ['POST', '/api/counter/resume'],

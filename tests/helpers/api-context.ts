@@ -19,6 +19,7 @@ import {
 } from '../../src/core/logging/sinks/ring-buffer-sink.js';
 import { createLogger, type LogSink } from '../../src/core/logging/logger.js';
 import { createHappyHourSchedule } from '../../src/core/happy-hour/happy-hour-schedule.js';
+import { createFreezeSchedule, type FreezeState } from '../../src/core/freeze/freeze-schedule.js';
 import type { WindowState } from '../../src/core/schedule/one-shot-window.js';
 import { createUpdateNotice, type UpdateNoticeState } from '../../src/core/update/update-notice.js';
 import type { ApiContext, TwitchApiPort } from '../../src/core/server/routes/api.js';
@@ -265,6 +266,31 @@ export function createApiDoubles(): ApiDoubles {
     logger,
   });
 
+  let freezeState: FreezeState | null = null;
+
+  const freezeSchedule = createFreezeSchedule({
+    store: {
+      filePath: '/mémoire/freeze-schedule.json',
+      read: () => Promise.resolve(freezeState),
+      write: (value) => {
+        freezeState = value;
+        return Promise.resolve();
+      },
+    },
+    clock: { now: () => API_NOW, monotonicMs: () => 0 },
+    getStatus: () => doubles.counterState.status,
+    pause: async () => {
+      await counterService.pause();
+    },
+    resume: async () => {
+      await counterService.resume();
+    },
+    onChange: () => {
+      calls.push('freeze.scheduleChanged');
+    },
+    logger,
+  });
+
   let noticeState: UpdateNoticeState | null = null;
   const updateNotice = createUpdateNotice({
     store: {
@@ -284,6 +310,7 @@ export function createApiDoubles(): ApiDoubles {
     goals,
     config: configService,
     happyHourSchedule,
+    freezeSchedule,
     history,
     creditEvent: (event: DomainEvent) => {
       calls.push(`manual:${event.type}`);
@@ -305,6 +332,7 @@ export function createApiDoubles(): ApiDoubles {
     counter: counterService,
     goals,
     happyHourSchedule,
+    freezeSchedule,
     updateNotice,
     history,
     manualActions,

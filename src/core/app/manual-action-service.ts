@@ -3,6 +3,7 @@ import type { CounterEventOutcome, CounterService } from '../counter/counter-ser
 import type { CounterState } from '../counter/counter-state.js';
 import type { DomainEvent } from '../events/domain-event.js';
 import type { GoalOutcome, GoalService, GoalState } from '../goals/goal-service.js';
+import type { FreezeRequest, FreezeSchedule, FreezeView } from '../freeze/freeze-schedule.js';
 import type { HappyHourSchedule } from '../happy-hour/happy-hour-schedule.js';
 import type { EventHistoryService } from '../history/event-history-service.js';
 import {
@@ -17,6 +18,8 @@ import type { Clock } from './ports.js';
 
 export const PANEL_ACTOR: ManualActionActor = { origin: 'panel' };
 
+export const SCHEDULE_ACTOR: ManualActionActor = { origin: 'schedule' };
+
 // Le libellé écrit après le compte suit le mode : un compte d'abonnements ne se lit pas en points.
 const GOAL_MODE_UNIT_LABELS = { points: 'points', subs: 'abo.' } as const;
 
@@ -29,9 +32,13 @@ export interface OverlayTestRequest {
   readonly event: DomainEvent;
 }
 
+// La reprise seule se demande sans début : c'est l'heure de pose, que la trace consigne.
+export type FreezeScheduleRequest = { readonly action: 'freeze.schedule' } & FreezeRequest;
+
 export type ManualActionRequest =
-  | Exclude<ManualActionGesture, { action: 'overlay.test' }>
-  | OverlayTestRequest;
+  | Exclude<ManualActionGesture, { action: 'overlay.test' | 'freeze.schedule' }>
+  | OverlayTestRequest
+  | FreezeScheduleRequest;
 
 type ManualActionName = ManualActionRequest['action'];
 
@@ -49,6 +56,8 @@ export interface ManualActionResults {
   readonly 'goal.reset': GoalState;
   readonly 'happy-hour.schedule': OneShotWindow;
   readonly 'happy-hour.cancel': undefined;
+  readonly 'freeze.schedule': FreezeView;
+  readonly 'freeze.cancel': undefined;
   readonly 'overlay.test': CounterEventOutcome;
 }
 
@@ -64,6 +73,7 @@ export interface ManualActionServiceOptions {
   readonly goals: GoalService;
   readonly config: ConfigService;
   readonly happyHourSchedule: HappyHourSchedule;
+  readonly freezeSchedule: FreezeSchedule;
   readonly history: EventHistoryService;
 
   // Crédite un événement comme s'il venait de Twitch — barème, barre, diffusion — sans le consigner
@@ -76,7 +86,7 @@ export interface ManualActionServiceOptions {
 
   // Appelé après chaque geste qui a laissé une trace : ce qui se calcule depuis l'historique peut
   // alors se remettre à jour.
-  readonly onTraced?: (gesture: ManualActionGesture) => void;
+  readonly onTraced?: (gesture: ManualActionGesture, actor: ManualActionActor) => void;
 }
 
 interface Trace {
@@ -107,8 +117,17 @@ function goalEffect(count: number): ManualActionEffect {
 export function createManualActionService(
   options: ManualActionServiceOptions,
 ): ManualActionService {
-  const { counter, goals, config, happyHourSchedule, history, creditEvent, clock, generateId } =
-    options;
+  const {
+    counter,
+    goals,
+    config,
+    happyHourSchedule,
+    freezeSchedule,
+    history,
+    creditEvent,
+    clock,
+    generateId,
+  } = options;
   const scoped = options.logger.child('manual-actions');
 
   async function onCounter(
@@ -188,6 +207,19 @@ export function createManualActionService(
       return { result: undefined, trace: { gesture: request, effect: NO_EFFECT } };
     },
 
+    'freeze.schedule': async ({ action: _action, ...request }) => {
+      const posted = await freezeSchedule.set(request);
+      const { mode, startAt, endAt } = posted;
+      return {
+        result: posted,
+        trace: { gesture: { action: 'freeze.schedule', mode, startAt, endAt }, effect: NO_EFFECT },
+      };
+    },
+    'freeze.cancel': async (request) => {
+      await freezeSchedule.cancel();
+      return { result: undefined, trace: { gesture: request, effect: NO_EFFECT } };
+    },
+
     'overlay.test': async ({ event }) => {
       const outcome = await creditEvent(event);
       return {
@@ -241,7 +273,7 @@ export function createManualActionService(
 
       if (performed.trace !== null) {
         await record(performed.trace, actor);
-        options.onTraced?.(performed.trace.gesture);
+        options.onTraced?.(performed.trace.gesture, actor);
       }
 
       return performed.result;

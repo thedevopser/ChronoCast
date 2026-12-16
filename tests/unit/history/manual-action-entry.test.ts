@@ -43,6 +43,32 @@ describe('buildManualActionEntry', () => {
     expect(entry.actor).toEqual({ origin: 'chat', userId: '77', userName: 'Modo' });
   });
 
+  it('signe de la plage programmée la pause et la reprise qu’elle fait', () => {
+    const entry = buildManualActionEntry(
+      draft({ actor: { origin: 'schedule' }, gesture: { action: 'counter.resume' } }),
+    );
+
+    expect(entry.actor).toEqual({ origin: 'schedule' });
+  });
+
+  it('consigne une plage de gel avec son mode et ses deux bornes', () => {
+    const gesture = { action: 'freeze.schedule', mode: 'resume', startAt: 10, endAt: 20 } as const;
+
+    expect(buildManualActionEntry(draft({ gesture, effect: NO_EFFECT })).gesture).toEqual(gesture);
+    expect(
+      buildManualActionEntry(draft({ gesture: { action: 'freeze.cancel' }, effect: NO_EFFECT }))
+        .gesture,
+    ).toEqual({ action: 'freeze.cancel' });
+  });
+
+  it('refuse une plage de gel d’un mode inconnu', () => {
+    const gesture = { action: 'freeze.schedule', mode: 'toujours', startAt: 10, endAt: 20 };
+
+    expect(() =>
+      buildManualActionEntry(draft({ gesture: gesture as never, effect: NO_EFFECT })),
+    ).toThrow(InvalidManualActionError);
+  });
+
   it('accepte un geste sans effet mesurable', () => {
     const entry = buildManualActionEntry(
       draft({ gesture: { action: 'happy-hour.cancel' }, effect: NO_EFFECT }),
@@ -77,6 +103,8 @@ describe('buildManualActionEntry', () => {
       'goal.reset',
       'happy-hour.schedule',
       'happy-hour.cancel',
+      'freeze.schedule',
+      'freeze.cancel',
       'overlay.test',
     ]);
   });

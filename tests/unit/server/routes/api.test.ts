@@ -593,6 +593,73 @@ describe('createApiRoutes', () => {
     });
   });
 
+  describe('gel programmé', () => {
+    const FREEZE = { mode: 'freeze', startAt: API_NOW + 600_000, endAt: API_NOW + 4_200_000 };
+
+    function put(payload: unknown): Promise<HttpResponse> {
+      return call('PUT', '/api/counter/freeze', { body: JSON.stringify(payload) });
+    }
+
+    it('n’annonce aucun gel tant qu’on n’en a pas programmé', async () => {
+      const response = await call('GET', '/api/counter/freeze');
+
+      expect(response.status).toBe(200);
+      expect(body(response)).toStrictEqual({ freeze: null });
+    });
+
+    it('programme un gel à deux heures et le rend', async () => {
+      const response = await put(FREEZE);
+
+      expect(response.status).toBe(200);
+      expect(body(response)).toStrictEqual({ freeze: { ...FREEZE, holdsPause: false } });
+      expect(body(await call('GET', '/api/counter/freeze'))).toStrictEqual({
+        freeze: { ...FREEZE, holdsPause: false },
+      });
+      expect(doubles.calls).toContain('freeze.scheduleChanged');
+    });
+
+    it('programme la reprise seule à partir de maintenant, et gèle aussitôt', async () => {
+      doubles.counterState = { ...doubles.counterState, status: 'running' };
+
+      const response = await put({ mode: 'resume', endAt: API_NOW + 600_000 });
+
+      expect(body(response)).toStrictEqual({
+        freeze: { mode: 'resume', startAt: API_NOW, endAt: API_NOW + 600_000, holdsPause: true },
+      });
+      expect(doubles.calls).toContain('counter.pause');
+    });
+
+    it('refuse une plage invalide, en disant pourquoi', async () => {
+      const response = await put({ ...FREEZE, endAt: FREEZE.startAt });
+
+      expect(response.status).toBe(400);
+      expect(body(response)).toMatchObject({ code: 'invalid_schedule' });
+      expect(String(body(response)['error'])).not.toBe('');
+      expect(body(await call('GET', '/api/counter/freeze'))).toStrictEqual({ freeze: null });
+    });
+
+    it.each([
+      {},
+      { mode: 'freeze', endAt: API_NOW + 1_000 },
+      { mode: 'resume' },
+      { mode: 'toujours', startAt: API_NOW, endAt: API_NOW + 1_000 },
+      { mode: 'resume', endAt: 'demain' },
+      { mode: 'freeze', startAt: -1, endAt: API_NOW + 1_000 },
+    ])('refuse %j', async (payload) => {
+      expect((await put(payload)).status).toBe(400);
+      expect(doubles.calls).not.toContain('freeze.scheduleChanged');
+    });
+
+    it('annule le gel', async () => {
+      await put(FREEZE);
+
+      const response = await call('DELETE', '/api/counter/freeze');
+
+      expect(response.status).toBe(200);
+      expect(body(response)).toStrictEqual({ freeze: null });
+    });
+  });
+
   describe('annonce de mise à jour', () => {
     it('ne rend aucune annonce quand rien n’est en attente', async () => {
       const response = await call('GET', '/api/update-notice');

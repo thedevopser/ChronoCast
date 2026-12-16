@@ -14,6 +14,8 @@ export const MANUAL_ACTIONS = [
   'goal.reset',
   'happy-hour.schedule',
   'happy-hour.cancel',
+  'freeze.schedule',
+  'freeze.cancel',
   'overlay.test',
 ] as const;
 
@@ -44,6 +46,13 @@ const gestureSchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('happy-hour.cancel') }),
   z.object({
+    action: z.literal('freeze.schedule'),
+    mode: z.enum(['freeze', 'resume']),
+    startAt: nonNegativeInteger,
+    endAt: nonNegativeInteger,
+  }),
+  z.object({ action: z.literal('freeze.cancel') }),
+  z.object({
     action: z.literal('overlay.test'),
     eventType: z.enum(['sub', 'resub', 'gift', 'bits', 'command']),
     userName: z.string().min(1),
@@ -53,9 +62,11 @@ const gestureSchema = z.discriminatedUnion('action', [
 ]);
 
 // Le panneau est local et protégé par jeton : son seul auteur possible est le streamer, il n'a
-// donc pas d'identité à consigner. Un geste du chat, lui, est signé de son modérateur.
+// donc pas d'identité à consigner. Un geste du chat, lui, est signé de son modérateur. Une plage
+// programmée signe la pause et la reprise qu'elle fait à l'heure dite.
 const actorSchema = z.discriminatedUnion('origin', [
   z.object({ origin: z.literal('panel') }),
+  z.object({ origin: z.literal('schedule') }),
   z.object({ origin: z.literal('chat'), userId: z.string().min(1), userName: z.string().min(1) }),
 ]);
 
