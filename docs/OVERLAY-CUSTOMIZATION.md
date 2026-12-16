@@ -16,6 +16,7 @@ Tout se règle depuis la vue **Apparence** du panneau, dont l'aperçu **est l'ov
 | **Halo** | Lueur rayonnant autour des chiffres |
 | **Animation** | Effet joué à chaque ajout de temps : aucun, flash, pulsation, secousse |
 | **Bulles d'annonce** | Durée, couleur et taille de la bulle qui annonce l'auteur d'un ajout |
+| **Temps écoulé** | Ligne sous le décompte qui dit depuis quand dure le subathon : libellé, taille, couleur |
 
 Chaque groupe se replie d'un clic sur son titre, et ceux dont l'interrupteur est éteint arrivent repliés. Un réglage que rien n'active plus — la couleur d'une ombre désactivée, l'arrondi d'un cadre absent — est **grisé et marqué « sans effet »**. Il reste modifiable : vous pouvez préparer une valeur avant d'allumer l'effet.
 
@@ -65,6 +66,7 @@ Quand un réglage manque, `custom.css` prend le relais. Elle est chargée **en d
 | `.frame` | L'enveloppe du compteur, qui porte le remplissage du cadre |
 | `.frame::before` | Le trait du cadre lui-même |
 | `.countdown` | Les chiffres |
+| `.elapsed` | La ligne de temps écoulé, sous les chiffres |
 | `.toast` | La bulle d'annonce |
 | `.toast__user` | Le pseudonyme dans la bulle |
 | `.toast__reward` | Le gain annoncé dans la bulle |
@@ -180,6 +182,7 @@ Elles sont posées par le panneau et lues par la feuille de l'overlay. Les conna
 | `--cc-frame-background`, `--cc-frame-fill` | Trait du cadre, et remplissage intérieur |
 | `--cc-animation-duration` | Durée de l'effet d'ajout |
 | `--cc-toast-color`, `--cc-toast-font-size`, `--cc-toast-duration` | Bulles d'annonce |
+| `--cc-elapsed-font-size`, `--cc-elapsed-color` | Ligne de temps écoulé |
 
 Celles de la page `/goal` portent toutes le préfixe `--cc-goal-`, si bien qu'aucune ne peut heurter les précédentes :
 
