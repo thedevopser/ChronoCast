@@ -23,6 +23,9 @@ const supportEntrySchema = z.object({
   applied: z.boolean(),
   reason: z.string(),
   remainingMsAfter: z.number(),
+  // Les points rapportés à la barre d'objectif, au barème en vigueur à l'arrivée du soutien. Absent
+  // des lignes écrites avant que le bilan en ait besoin.
+  goalPoints: z.number().nonnegative().optional(),
 });
 
 // Les lignes écrites avant les gestes manuels n'ont pas de nature : ce sont toutes des soutiens.
@@ -43,11 +46,18 @@ export type SupportEntry = z.infer<typeof supportEntrySchema>;
 export type HistoryEntry = SupportEntry | ManualActionEntry;
 
 export interface EventHistoryService {
-  record(event: DomainEvent, reward: RewardComputation, state: CounterState): Promise<void>;
+  record(
+    event: DomainEvent,
+    reward: RewardComputation,
+    state: CounterState,
+    goalPoints: number,
+  ): Promise<void>;
 
   recordAction(entry: ManualActionEntry): Promise<void>;
 
   list(limit: number): Promise<HistoryEntry[]>;
+
+  listSince(timestamp: number): Promise<HistoryEntry[]>;
 
   purge(): Promise<number>;
 }
@@ -94,6 +104,7 @@ export function createEventHistoryService(
       event: DomainEvent,
       reward: RewardComputation,
       state: CounterState,
+      goalPoints: number,
     ): Promise<void> {
       const entry: SupportEntry = {
         kind: 'support',
@@ -109,6 +120,7 @@ export function createEventHistoryService(
         applied: reward.applied,
         reason: reward.reason,
         remainingMsAfter: state.remainingMs,
+        goalPoints,
       };
 
       try {
@@ -136,6 +148,11 @@ export function createEventHistoryService(
     async list(limit: number): Promise<HistoryEntry[]> {
       const entries = await store.tail(limit);
       return entries.reverse();
+    },
+
+    async listSince(timestamp: number): Promise<HistoryEntry[]> {
+      const entries = await store.readFrom(new Date(timestamp));
+      return entries.filter((entry) => entry.recordedAt >= timestamp);
     },
 
     purge(): Promise<number> {

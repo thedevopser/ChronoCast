@@ -73,6 +73,10 @@
                   Remettre à zéro
                 </button>
               </div>
+              <div class="note" id="reset-reminder" hidden>
+                <p>Le bilan repartira de zéro : copiez-le d’abord.</p>
+                <button class="button" type="button" id="reset-copy-summary">Copier le bilan</button>
+              </div>
             </div>
 
             <div class="card">
@@ -578,6 +582,45 @@
               <span class="pager__label" id="history-page"></span>
               <button class="button" type="button" id="history-next">Suivant</button>
             </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-summary" hidden>
+          <header class="view__head">
+            <h1 class="view__title">Bilan</h1>
+            <p class="view__subtitle">
+              Ce que le subathon en cours a produit, et le message pour remercier votre communauté.
+            </p>
+          </header>
+
+          <div class="card">
+            <p class="card__label">Subathon</p>
+            <p class="card__value" id="summary-started"></p>
+
+            <p class="card__label summary__label">Soutiens</p>
+            <p class="card__value" id="summary-supports"></p>
+
+            <p class="card__label summary__label">Temps</p>
+            <p class="card__value" id="summary-credited"></p>
+            <p class="card__hint" id="summary-credited-by-type"></p>
+            <p class="card__hint" id="summary-manual"></p>
+
+            <div class="actions">
+              <button class="button" type="button" id="summary-refresh">Rafraîchir</button>
+              <button class="button button--primary" type="button" id="summary-copy">
+                Copier le résumé
+              </button>
+            </div>
+            <p class="card__hint">
+              Un message prêt à coller sur Discord, avec le top 5 des contributeurs. Rien n'est
+              publié à votre place.
+            </p>
+          </div>
+
+          <div class="card">
+            <p class="card__label">Contributeurs, en points de la barre</p>
+            <ol class="ranking" id="summary-contributors"></ol>
+            <p class="card__hint" id="summary-contributors-empty">Personne n'est encore classé.</p>
           </div>
         </section>
 

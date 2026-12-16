@@ -743,6 +743,28 @@ details.group > .group__title:hover {
   text-decoration: line-through;
 }
 
+.summary__label {
+  margin-top: var(--cc-space-3);
+}
+
+.ranking {
+  margin: 0;
+  padding-left: var(--cc-space-4);
+}
+
+.ranking__item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--cc-space-2);
+  padding: var(--cc-space-1) 0;
+  border-bottom: 1px solid var(--cc-border);
+}
+
+.ranking__points {
+  font-variant-numeric: tabular-nums;
+  color: var(--cc-text-muted);
+}
+
 .record--manual {
   border-left: 3px solid var(--cc-accent);
 }

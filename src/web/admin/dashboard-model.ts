@@ -339,8 +339,20 @@ export function happyHourScheduleView(
  */
 export const RESET_ARM_WINDOW_MS = 5_000;
 
-export function isResetArmed(armedAt: number | null, now: number): boolean {
-  return armedAt !== null && now - armedAt <= RESET_ARM_WINDOW_MS;
+// Le compteur laisse plus de temps que la barre : son rappel invite à copier le bilan avant de
+// confirmer, ce qui ne tient pas en cinq secondes.
+export const COUNTER_RESET_ARM_WINDOW_MS = 15_000;
+
+export function isResetArmed(
+  armedAt: number | null,
+  now: number,
+  windowMs: number = RESET_ARM_WINDOW_MS,
+): boolean {
+  return armedAt !== null && now - armedAt <= windowMs;
+}
+
+export function counterResetLabel(armed: boolean): string {
+  return armed ? 'Confirmer la remise à zéro' : 'Remettre à zéro';
 }
 
 export function resetLabel(armed: boolean): string {

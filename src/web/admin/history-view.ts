@@ -17,6 +17,7 @@ export interface SupportEntry {
   readonly applied: boolean;
   readonly reason: string;
   readonly remainingMsAfter: number;
+  readonly goalPoints?: number | undefined;
 }
 
 export type ManualActionGesture =

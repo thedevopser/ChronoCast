@@ -9,6 +9,8 @@ import {
   goalsResetNotice,
   happyHourLabels,
   happyHourScheduleView,
+  COUNTER_RESET_ARM_WINDOW_MS,
+  counterResetLabel,
   isResetArmed,
   MAX_RECENT_EVENTS,
   RESET_ARM_WINDOW_MS,
@@ -401,6 +403,23 @@ describe('remise à zéro en deux temps', () => {
   it('annonce ce que le clic va faire', () => {
     expect(resetLabel(false)).not.toBe(resetLabel(true));
     expect(resetLabel(true).toLowerCase()).toContain('confirmer');
+  });
+});
+
+describe('remise à zéro du compteur', () => {
+  it('laisse le temps de lire le rappel et de copier le bilan avant de confirmer', () => {
+    expect(COUNTER_RESET_ARM_WINDOW_MS).toBeGreaterThan(RESET_ARM_WINDOW_MS);
+    expect(isResetArmed(10_000, 10_000 + RESET_ARM_WINDOW_MS + 1, COUNTER_RESET_ARM_WINDOW_MS)).toBe(
+      true,
+    );
+    expect(isResetArmed(10_000, 10_000 + COUNTER_RESET_ARM_WINDOW_MS + 1, COUNTER_RESET_ARM_WINDOW_MS)).toBe(
+      false,
+    );
+  });
+
+  it('annonce ce que le clic va faire', () => {
+    expect(counterResetLabel(false)).toBe('Remettre à zéro');
+    expect(counterResetLabel(true)).toBe('Confirmer la remise à zéro');
   });
 });
 

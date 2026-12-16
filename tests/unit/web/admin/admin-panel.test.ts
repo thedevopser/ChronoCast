@@ -21,6 +21,7 @@ const requests: { method: string; url: string; body: string | null }[] = [];
 let scheduleResponse: () => Response = () => new Response('{"schedule":null}', { status: 200 });
 let pendingNotice: unknown = { goalsReset: { previousCount: 37 } };
 let servedHistory: unknown[] = [];
+let servedSummary: unknown = null;
 
 // La configuration que sert le faux serveur : le changement de mode la fait évoluer.
 let servedConfig: typeof DEFAULT_CONFIG = structuredClone(DEFAULT_CONFIG);
@@ -130,6 +131,9 @@ beforeAll(async () => {
     }
     if (input === '/api/config') {
       return Promise.resolve(json({ config: servedConfig, hasClientSecret: false }));
+    }
+    if (input === '/api/summary') {
+      return Promise.resolve(json({ summary: servedSummary }));
     }
     if (input.startsWith('/api/history')) {
       return Promise.resolve(json({ entries: servedHistory }));
@@ -610,5 +614,157 @@ describe('vue Historique', () => {
     chooseType('support');
 
     expect(rows().map((row) => textOf(row, 'title'))).toEqual(['Abonnée']);
+  });
+});
+
+describe('vue Bilan', () => {
+  const ACTIVE = {
+    active: true,
+    startedAt: 1_700_000_000_000,
+    endedAt: null,
+    durationMs: 2 * 3_600_000,
+    counts: { subs: 3, resubs: 0, giftedSubs: 5, bits: 0, commands: 0 },
+    creditedSeconds: { sub: 540, resub: 0, gift: 900, bits: 0, command: 0, total: 1_440 },
+    manualAddedSeconds: 600,
+    manualRemovedSeconds: 0,
+    contributors: [
+      { userId: '1', userName: '<img src=x onerror=alert(1)>', points: 2_500 },
+      { userId: '2', userName: 'Bob', points: 500 },
+    ],
+    totalPoints: 3_000,
+  };
+
+  const INACTIVE = {
+    ...ACTIVE,
+    active: false,
+    startedAt: null,
+    durationMs: 0,
+    counts: { subs: 0, resubs: 0, giftedSubs: 0, bits: 0, commands: 0 },
+    creditedSeconds: { sub: 0, resub: 0, gift: 0, bits: 0, command: 0, total: 0 },
+    manualAddedSeconds: 0,
+    contributors: [],
+    totalPoints: 0,
+  };
+
+  const copied: string[] = [];
+
+  async function load(summaryValue: unknown): Promise<void> {
+    servedSummary = summaryValue;
+    element('#summary-refresh').click();
+    await settle();
+  }
+
+  it('figure dans le menu, juste après l’historique', () => {
+    const labels = [...document.querySelectorAll('#nav a')].map((item) => item.textContent);
+
+    expect(labels.indexOf('Bilan')).toBe(labels.indexOf('Historique') + 1);
+  });
+
+  it('affiche le bilan du subathon en cours, pseudos écrits en texte', async () => {
+    await load(ACTIVE);
+
+    expect(element('#summary-started').textContent).toContain('dure depuis 2 h');
+    expect(element('#summary-supports').textContent).toBe('3 abonnements · 5 subs offerts');
+    expect(element('#summary-credited').textContent).toBe('+24 min crédités par les soutiens');
+    expect(element('#summary-manual').textContent).toBe('+10 min ajoutées à la main');
+
+    const rows = [...document.querySelectorAll('#summary-contributors li')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(element('#summary-contributors').querySelector('img')).toBeNull();
+    expect((element('#summary-copy') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('copie le résumé Discord dans le presse-papiers', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          copied.push(text);
+          return Promise.resolve();
+        },
+      },
+    });
+    await load(ACTIVE);
+
+    element('#summary-copy').click();
+    await settle();
+
+    expect(copied.at(-1)).toContain('🎉 Fin du subathon — 2 h de live !');
+    expect(copied.at(-1)).toContain('2. Bob — 500 points');
+  });
+
+  it('dit qu’aucun subathon n’est en cours et désactive la copie', async () => {
+    await load(INACTIVE);
+
+    expect(element('#summary-started').textContent).toContain('Aucun subathon en cours');
+    expect(document.querySelectorAll('#summary-contributors li')).toHaveLength(0);
+    expect((element('#summary-copy') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('remise à zéro du compteur', () => {
+  const copied: string[] = [];
+
+  beforeAll(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          copied.push(text);
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+
+  function resets(): number {
+    return requests.filter((request) => request.url === '/api/counter/reset').length;
+  }
+
+  it('n’envoie rien au premier clic, et rappelle de copier le bilan', async () => {
+    const before = resets();
+
+    element('#reset').click();
+    await settle();
+
+    expect(resets()).toBe(before);
+    expect(element('#reset').textContent).toBe('Confirmer la remise à zéro');
+    expect(element('#reset-reminder').hidden).toBe(false);
+    expect(element('#reset-reminder').textContent).toContain('copiez-le d’abord');
+  });
+
+  it('copie le bilan depuis le rappel, sans remettre à zéro', async () => {
+    servedSummary = {
+      active: true,
+      startedAt: 1_700_000_000_000,
+      endedAt: null,
+      durationMs: 3_600_000,
+      counts: { subs: 1, resubs: 0, giftedSubs: 0, bits: 0, commands: 0 },
+      creditedSeconds: { sub: 180, resub: 0, gift: 0, bits: 0, command: 0, total: 180 },
+      manualAddedSeconds: 0,
+      manualRemovedSeconds: 0,
+      contributors: [{ userId: '1', userName: 'Alice', points: 500 }],
+      totalPoints: 500,
+    };
+    const before = resets();
+
+    element('#reset-copy-summary').click();
+    await settle();
+
+    expect(copied.at(-1)).toContain('🎉 Fin du subathon — 1 h de live !');
+    expect(resets()).toBe(before);
+    expect(element('#reset-reminder').hidden).toBe(false);
+  });
+
+  it('remet à zéro au second clic et retire le rappel', async () => {
+    const before = resets();
+
+    element('#reset').click();
+    await settle();
+
+    expect(resets()).toBe(before + 1);
+    expect(element('#reset').textContent).toBe('Remettre à zéro');
+    expect(element('#reset-reminder').hidden).toBe(true);
   });
 });
