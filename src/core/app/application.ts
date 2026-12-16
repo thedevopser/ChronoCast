@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 
 import { evaluateChatMessage } from '../chat/command-service.js';
+import { createManualActionService, type ManualActionService } from './manual-action-service.js';
 import { createConfigService, type ConfigService } from '../config/config-service.js';
 import { prepareRawConfig } from '../config/config-migration.js';
 import { withDerivedHappyHourRewards } from '../config/happy-hour-rewards.js';
@@ -320,6 +322,18 @@ export function createApplication(options: ApplicationOptions): Application {
     retentionDays: 90,
   });
 
+  const manualActions: ManualActionService = createManualActionService({
+    counter: counterService,
+    goals: goalService,
+    config: configService,
+    happyHourSchedule,
+    history,
+    creditEvent: (event) => creditEvent(event),
+    clock,
+    generateId: randomUUID,
+    logger,
+  });
+
   const tokenStore: TokenStore = createTokenStore({
     secretStore: secrets,
     redactor,
@@ -377,15 +391,24 @@ export function createApplication(options: ApplicationOptions): Application {
   let messageDedup: DedupCache | null = null;
   let semanticDedup: DedupCache | null = null;
 
-  async function applyDomainEvent(event: DomainEvent): Promise<CounterEventOutcome> {
+  // Un soutien est consigné entre le crédit de temps et la barre : un échec de la barre ne doit
+  // pas lui faire perdre sa ligne d'historique. Un test de l'overlay ne consigne rien ici.
+  async function creditEvent(
+    event: DomainEvent,
+    afterTimeCredit: (outcome: CounterEventOutcome) => Promise<void> = () => Promise.resolve(),
+  ): Promise<CounterEventOutcome> {
     const outcome = await counterService.applyEvent(event);
-    await history.record(event, outcome.reward, outcome.state);
+    await afterTimeCredit(outcome);
 
     // Sur le même événement déjà dédupliqué, mais sans regarder ce que le barème de temps en a
     // fait : la barre a son barème de points, et peut servir seule, hors subathon.
     await goalService.applyEvent(event);
 
     return outcome;
+  }
+
+  async function applyDomainEvent(event: DomainEvent): Promise<void> {
+    await creditEvent(event, (outcome) => history.record(event, outcome.reward, outcome.state));
   }
 
   async function ingestNotification(
@@ -421,10 +444,12 @@ export function createApplication(options: ApplicationOptions): Application {
         return;
       }
 
-      // Une action d'état ne crédite rien : ni récompense, ni ligne d'historique.
+      // Une action d'état ne crédite rien : elle laisse la trace d'un geste, jamais d'un soutien.
       if (outcome.kind === 'action') {
-        const state =
-          outcome.action === 'pause' ? await counterService.pause() : await counterService.resume();
+        const state = await manualActions.perform(
+          { action: outcome.action === 'pause' ? 'counter.pause' : 'counter.resume' },
+          { origin: 'chat', userId: outcome.userId, userName: outcome.userName },
+        );
 
         pipeline.info('compteur piloté depuis le chat', {
           action: outcome.action,
@@ -687,12 +712,12 @@ export function createApplication(options: ApplicationOptions): Application {
       happyHourSchedule,
       updateNotice,
       history,
+      manualActions,
       logs: ringBuffer,
       twitch: twitchApi,
       system,
       getPort: currentPort,
       appVersion,
-      applyManualEvent: (event) => applyDomainEvent(event),
       previewGoal: (tier) => {
         hub.publishGoalPreview(tier);
       },

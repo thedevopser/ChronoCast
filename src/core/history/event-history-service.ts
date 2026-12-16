@@ -5,10 +5,12 @@ import type { RewardComputation } from '../counter/reward-engine.js';
 import type { DomainEvent } from '../events/domain-event.js';
 import type { Logger } from '../logging/logger.js';
 import { createJsonlStore, type JsonlStore } from '../storage/jsonl-store.js';
+import { manualActionEntrySchema, type ManualActionEntry } from './manual-action-entry.js';
 
 const BASE_NAME = 'events';
 
-const historyEntrySchema = z.object({
+const supportEntrySchema = z.object({
+  kind: z.literal('support'),
   id: z.string(),
   type: z.enum(['sub', 'resub', 'gift', 'bits', 'command']),
   occurredAt: z.number(),
@@ -23,10 +25,27 @@ const historyEntrySchema = z.object({
   remainingMsAfter: z.number(),
 });
 
-export type HistoryEntry = z.infer<typeof historyEntrySchema>;
+// Les lignes écrites avant les gestes manuels n'ont pas de nature : ce sont toutes des soutiens.
+function withLegacyKind(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || 'kind' in raw) {
+    return raw;
+  }
+  return { kind: 'support', ...raw };
+}
+
+const historyEntrySchema = z.preprocess(
+  withLegacyKind,
+  z.discriminatedUnion('kind', [supportEntrySchema, manualActionEntrySchema]),
+);
+
+export type SupportEntry = z.infer<typeof supportEntrySchema>;
+
+export type HistoryEntry = SupportEntry | ManualActionEntry;
 
 export interface EventHistoryService {
   record(event: DomainEvent, reward: RewardComputation, state: CounterState): Promise<void>;
+
+  recordAction(entry: ManualActionEntry): Promise<void>;
 
   list(limit: number): Promise<HistoryEntry[]>;
 
@@ -76,7 +95,8 @@ export function createEventHistoryService(
       reward: RewardComputation,
       state: CounterState,
     ): Promise<void> {
-      const entry: HistoryEntry = {
+      const entry: SupportEntry = {
+        kind: 'support',
         id: event.id,
         type: event.type,
         occurredAt: event.occurredAt,
@@ -96,6 +116,18 @@ export function createEventHistoryService(
       } catch (error) {
         scoped.error('événement non consigné dans l’historique', {
           eventId: event.id,
+          cause: error,
+        });
+      }
+    },
+
+    async recordAction(entry: ManualActionEntry): Promise<void> {
+      try {
+        await store.append(entry);
+      } catch (error) {
+        scoped.error('geste manuel non consigné dans l’historique', {
+          actionId: entry.id,
+          action: entry.gesture.action,
           cause: error,
         });
       }

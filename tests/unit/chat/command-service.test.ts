@@ -165,12 +165,34 @@ describe('evaluateChatMessage', () => {
       return evaluate(payload({ text, badges: BROADCASTER }), config);
     }
 
-    it('met le compteur en pause à la demande du diffuseur', () => {
-      expect(asBroadcaster('!pause')).toStrictEqual({ kind: 'action', action: 'pause' });
+    const AUTHOR = { userId: '999', userName: 'ModoUtile' } as const;
+
+    it('met le compteur en pause à la demande du diffuseur, et dit qui l’a demandé', () => {
+      expect(asBroadcaster('!pause')).toStrictEqual({ kind: 'action', action: 'pause', ...AUTHOR });
     });
 
-    it('relance le compteur à la demande du diffuseur', () => {
-      expect(asBroadcaster('!reprendre')).toStrictEqual({ kind: 'action', action: 'resume' });
+    it('relance le compteur à la demande du diffuseur, et dit qui l’a demandé', () => {
+      expect(asBroadcaster('!reprendre')).toStrictEqual({
+        kind: 'action',
+        action: 'resume',
+        ...AUTHOR,
+      });
+    });
+
+    it('signe de son identifiant une demande dont le pseudo manque', () => {
+      const outcome = evaluate({
+        chatter_user_id: '999',
+        badges: BROADCASTER,
+        message: { text: '!pause' },
+      });
+
+      expect(outcome).toMatchObject({ kind: 'action', userId: '999', userName: '999' });
+    });
+
+    it('borne la longueur du pseudo qui signe la demande', () => {
+      const outcome = evaluate(payload({ text: '!pause', badges: BROADCASTER, userName: 'x'.repeat(500) }));
+
+      expect(outcome.kind === 'action' && outcome.userName.length).toBe(100);
     });
 
     it('refuse un modérateur', () => {
@@ -201,7 +223,7 @@ describe('evaluateChatMessage', () => {
     });
 
     it('normalise le caractère invisible que Twitch ajoute aux messages répétés', () => {
-      expect(asBroadcaster('!pause\u{E0000}')).toStrictEqual({ kind: 'action', action: 'pause' });
+      expect(asBroadcaster('!pause\u{E0000}')).toMatchObject({ kind: 'action', action: 'pause' });
     });
 
     it('ignore un argument surnuméraire', () => {
@@ -217,7 +239,7 @@ describe('evaluateChatMessage', () => {
     it('reste réservée même si le barème nomme sa commande « pause »', () => {
       const config = configWith({ rewards: { chatCommand: { name: 'pause' } } });
 
-      expect(asBroadcaster('!pause 300', config)).toStrictEqual({
+      expect(asBroadcaster('!pause 300', config)).toMatchObject({
         kind: 'action',
         action: 'pause',
       });

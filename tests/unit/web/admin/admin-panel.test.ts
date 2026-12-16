@@ -20,6 +20,7 @@ const sockets: FakeSocket[] = [];
 const requests: { method: string; url: string; body: string | null }[] = [];
 let scheduleResponse: () => Response = () => new Response('{"schedule":null}', { status: 200 });
 let pendingNotice: unknown = { goalsReset: { previousCount: 37 } };
+let servedHistory: unknown[] = [];
 
 // La configuration que sert le faux serveur : le changement de mode la fait évoluer.
 let servedConfig: typeof DEFAULT_CONFIG = structuredClone(DEFAULT_CONFIG);
@@ -129,6 +130,9 @@ beforeAll(async () => {
     }
     if (input === '/api/config') {
       return Promise.resolve(json({ config: servedConfig, hasClientSecret: false }));
+    }
+    if (input.startsWith('/api/history')) {
+      return Promise.resolve(json({ entries: servedHistory }));
     }
     return Promise.resolve(json({ entries: [], records: [], subscriptions: [], goal: null, tiers: [] }));
   }) as typeof window.fetch;
@@ -509,3 +513,102 @@ describe('enregistrement des vues', () => {
   });
 });
 
+
+describe('vue Historique', () => {
+  const SUPPORT = {
+    kind: 'support',
+    id: 'evt-1',
+    type: 'sub',
+    occurredAt: 1_700_000_000_000,
+    recordedAt: 1_700_000_000_000,
+    userId: '7',
+    userName: 'Abonnée',
+    source: 'eventsub',
+    detail: 'tier1',
+    rewardSeconds: 180,
+    applied: true,
+    reason: 'abonnement tier 1',
+    remainingMsAfter: 3_600_000,
+  };
+
+  const CHAT_PAUSE = {
+    kind: 'action',
+    id: 'action-2',
+    recordedAt: 1_700_000_100_000,
+    actor: { origin: 'chat', userId: '4321', userName: 'Modo_Utile' },
+    gesture: { action: 'counter.pause' },
+    effect: { remainingMsAfter: 3_500_000, goalCountAfter: null },
+  };
+
+  const PANEL_ADD = {
+    kind: 'action',
+    id: 'action-1',
+    recordedAt: 1_700_000_050_000,
+    actor: { origin: 'panel' },
+    gesture: { action: 'counter.add', seconds: 300, reason: 'oubli du bot' },
+    effect: { remainingMsAfter: 3_900_000, goalCountAfter: null },
+  };
+
+  function rows(): HTMLElement[] {
+    return [...document.querySelectorAll<HTMLElement>('#history-list .record')];
+  }
+
+  function rowAt(index: number): HTMLElement {
+    const found = rows()[index];
+    if (found === undefined) {
+      throw new Error(`ligne d’historique absente : ${String(index)}`);
+    }
+    return found;
+  }
+
+  function textOf(row: HTMLElement, part: string): string {
+    return row.querySelector(`.record__${part}`)?.textContent ?? '';
+  }
+
+  async function load(): Promise<void> {
+    servedHistory = [CHAT_PAUSE, PANEL_ADD, SUPPORT];
+    element('#history-refresh').click();
+    await settle();
+  }
+
+  function chooseType(value: string): void {
+    const type = field('#history-type');
+    type.value = value;
+    type.dispatchEvent(new Event('input'));
+  }
+
+  it('affiche les gestes manuels mêlés aux soutiens, avec leur auteur et leur effet', async () => {
+    await load();
+    chooseType('');
+
+    expect(rows()).toHaveLength(3);
+    const [pause, add, support] = [rowAt(0), rowAt(1), rowAt(2)];
+
+    expect(pause.classList.contains('record--manual')).toBe(true);
+    expect(textOf(pause, 'scope')).toBe('Pause');
+    expect(textOf(pause, 'title')).toBe('Modo_Utile');
+    expect(textOf(pause, 'reward')).toBe('reste 00:58:20');
+    expect(textOf(pause, 'time')).not.toContain('Invalid');
+    expect(textOf(add, 'title')).toBe('Panneau');
+    expect(textOf(add, 'detail')).toBe('oubli du bot');
+    expect(textOf(add, 'reward')).toBe('+5 min');
+    expect(support.classList.contains('record--manual')).toBe(false);
+    expect(textOf(support, 'scope')).toBe('Abonnement');
+  });
+
+  it('n’affiche que les gestes manuels quand on les choisit dans le filtre', async () => {
+    await load();
+
+    chooseType('action');
+
+    expect(rows().map((row) => textOf(row, 'scope'))).toEqual(['Pause', 'Ajout de temps']);
+  });
+
+  it('n’affiche que les soutiens quand on choisit « Tous les soutiens »', async () => {
+    await load();
+
+    chooseType('support');
+
+    expect(rows().map((row) => textOf(row, 'title'))).toEqual(['Abonnée']);
+  });
+});

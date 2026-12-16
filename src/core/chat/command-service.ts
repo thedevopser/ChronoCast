@@ -13,7 +13,12 @@ export type CounterAction = 'pause' | 'resume';
 
 export type CommandOutcome =
   | { readonly kind: 'event'; readonly event: CommandEvent }
-  | { readonly kind: 'action'; readonly action: CounterAction }
+  | {
+      readonly kind: 'action';
+      readonly action: CounterAction;
+      readonly userId: string;
+      readonly userName: string;
+    }
   | { readonly kind: 'ignored'; readonly reason: string; readonly refused: boolean };
 
 // Figés dans le code, comme le préfixe « ! » : un nom réglable serait une question de support de plus.
@@ -43,6 +48,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readString(source: Record<string, unknown>, key: string): string | undefined {
   const value = source[key];
   return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+// Le pseudo affiché par Twitch, à défaut l'identifiant : un auteur doit toujours pouvoir se lire.
+function readUserName(payload: Record<string, unknown>, userId: string): string {
+  return (readString(payload, 'chatter_user_name') ?? userId).slice(0, MAX_USER_NAME_LENGTH);
 }
 
 function readSeconds(argument: string): number | null {
@@ -91,7 +101,7 @@ export function evaluateChatMessage(
       return refused(`!${parsed.name} refusée : auteur autre que le diffuseur`);
     }
 
-    return { kind: 'action', action };
+    return { kind: 'action', action, userId, userName: readUserName(payload, userId) };
   }
 
   const settings = config.rewards.chatCommand;
@@ -131,7 +141,7 @@ export function evaluateChatMessage(
       seconds,
       occurredAt: context.receivedAt,
       userId,
-      userName: (readString(payload, 'chatter_user_name') ?? userId).slice(0, MAX_USER_NAME_LENGTH),
+      userName: readUserName(payload, userId),
       source: 'chat-command',
     },
   };

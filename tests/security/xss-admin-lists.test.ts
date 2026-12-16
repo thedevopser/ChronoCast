@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterHistory, formatDetail, type HistoryEntry } from '../../src/web/admin/history-view.js';
+import {
+  describeEntry,
+  filterHistory,
+  formatDetail,
+  type ManualActionEntry,
+  type SupportEntry,
+} from '../../src/web/admin/history-view.js';
 import { appendRecords, createLogBuffer, filterRecords, scopesOf, type LogRecord } from '../../src/web/admin/log-view.js';
 import { setText } from '../../src/web/shared/safe-dom.js';
 
@@ -18,8 +24,9 @@ const HOSTILE = [
   '<img src=x onerror="fetch(`/api/counter/reset`,{method:`POST`})">',
 ];
 
-function entry(userName: string, reason = 'abonnement'): HistoryEntry {
+function entry(userName: string, reason = 'abonnement'): SupportEntry {
   return {
+    kind: 'support',
     id: 'e1',
     type: 'sub',
     occurredAt: 1_000,
@@ -40,6 +47,49 @@ function paint(value: string, maxLength = 500): HTMLElement {
   setText(host, value, maxLength);
   return host;
 }
+
+function chatPause(userName: string): ManualActionEntry {
+  return {
+    kind: 'action',
+    id: 'g1',
+    recordedAt: 1_000,
+    actor: { origin: 'chat', userId: '42', userName },
+    gesture: { action: 'counter.pause' },
+    effect: { remainingMsAfter: 3_600_000, goalCountAfter: null },
+  };
+}
+
+function manualAdd(reason: string): ManualActionEntry {
+  return {
+    ...chatPause('Modo'),
+    gesture: { action: 'counter.add', seconds: 60, reason },
+  };
+}
+
+describe('gestes manuels hostiles dans l’historique', () => {
+  const formatTime = (timestamp: number): string => String(timestamp);
+
+  it.each(HOSTILE)('affiche en texte le pseudo hostile de l’auteur %o', (hostile) => {
+    const row = describeEntry(chatPause(hostile), formatTime);
+    const host = paint(row.title);
+
+    expect(row.title).toBe(hostile);
+    expect(host.querySelectorAll('*')).toHaveLength(0);
+    expect(host.childNodes[0]?.nodeType).toBe(host.TEXT_NODE);
+  });
+
+  it.each(HOSTILE)('affiche en texte la raison hostile d’un ajout %o', (hostile) => {
+    const host = paint(describeEntry(manualAdd(hostile), formatTime).detail);
+
+    expect(host.querySelectorAll('*')).toHaveLength(0);
+  });
+
+  it('cherche un auteur hostile sans rien interpréter', () => {
+    const entries = HOSTILE.map((hostile) => chatPause(hostile));
+
+    expect(() => filterHistory(entries, { search: '<script>' })).not.toThrow();
+  });
+});
 
 describe('pseudos hostiles dans l’historique', () => {
   it.each(HOSTILE)('n’engendre aucun élément pour %o', (hostile) => {

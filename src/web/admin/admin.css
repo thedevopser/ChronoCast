@@ -743,6 +743,14 @@ details.group > .group__title:hover {
   text-decoration: line-through;
 }
 
+.record--manual {
+  border-left: 3px solid var(--cc-accent);
+}
+
+.record--manual .record__reward {
+  color: var(--cc-text-muted);
+}
+
 .record--warning {
   border-left: 3px solid var(--cc-warning);
 }

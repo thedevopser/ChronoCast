@@ -66,12 +66,7 @@ import {
 } from './appearance-tabs.js';
 import { previewScale } from './preview-stage.js';
 import { PREVIEW_MESSAGE_TYPE } from '../overlay/preview.js';
-import {
-  filterHistory,
-  formatDetail,
-  paginate,
-  type HistoryEntry,
-} from './history-view.js';
+import { describeEntry, filterHistory, paginate, type HistoryEntry } from './history-view.js';
 import {
   appendRecords,
   createLogBuffer,
@@ -1158,6 +1153,9 @@ function start(): void {
   const HISTORY_PAGE_SIZE = 25;
 
   let historyEntries: readonly HistoryEntry[] = [];
+
+  const formatClockTime = (timestamp: number): string =>
+    new Date(timestamp).toLocaleTimeString('fr-FR');
   let historyPage = 0;
 
   const historyList = requireElement(document, '#history-list');
@@ -1184,33 +1182,39 @@ function start(): void {
     button('#history-next').disabled = page.page >= page.pageCount - 1;
 
     for (const item of page.items) {
+      const described = describeEntry(item, formatClockTime);
+
       const row = document.createElement('li');
-      row.className = item.applied ? 'record' : 'record record--skipped';
+      row.className = [
+        'record',
+        ...(described.skipped ? ['record--skipped'] : []),
+        ...(described.manual ? ['record--manual'] : []),
+      ].join(' ');
 
       const time = document.createElement('span');
       time.className = 'record__time';
-      setText(time, new Date(item.occurredAt).toLocaleTimeString('fr-FR'), 20);
+      setText(time, formatClockTime(described.at), 20);
 
       const type = document.createElement('span');
       type.className = 'record__scope';
-      setText(type, EVENT_LABELS[item.type]);
+      setText(type, described.scope);
 
       const main = document.createElement('span');
       main.className = 'record__main';
 
       const title = document.createElement('span');
       title.className = 'record__title';
-      setText(title, item.userName);
+      setText(title, described.title);
 
       const detail = document.createElement('span');
       detail.className = 'record__detail';
-      setText(detail, [formatDetail(item), item.reason].filter((part) => part !== '').join(' · '), 200);
+      setText(detail, described.detail, 200);
 
       main.append(title, detail);
 
       const reward = document.createElement('span');
       reward.className = 'record__reward';
-      setText(reward, item.applied ? formatReward(item.rewardSeconds) : 'non crédité');
+      setText(reward, described.outcome);
 
       row.append(time, type, main, reward);
       historyList.append(row);

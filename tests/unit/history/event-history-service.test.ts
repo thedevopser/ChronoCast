@@ -10,6 +10,10 @@ import {
   createEventHistoryService,
   type EventHistoryService,
 } from '../../../src/core/history/event-history-service.js';
+import {
+  buildManualActionEntry,
+  type ManualActionEntry,
+} from '../../../src/core/history/manual-action-entry.js';
 import { createLogger, type LogSink } from '../../../src/core/logging/logger.js';
 
 const SILENT_SINK: LogSink = { name: 'silencieux', write: () => undefined };
@@ -25,6 +29,16 @@ function makeEvent(overrides: Partial<DomainEvent> = {}): DomainEvent {
     source: 'eventsub',
     ...overrides,
   } as DomainEvent;
+}
+
+function makeAction(id: string): ManualActionEntry {
+  return buildManualActionEntry({
+    id,
+    recordedAt: 1_700_000_100_000,
+    actor: { origin: 'chat', userId: '77', userName: 'Modo' },
+    gesture: { action: 'counter.pause' },
+    effect: { remainingMsAfter: 3_600_000, goalCountAfter: null },
+  });
 }
 
 describe('createEventHistoryService', () => {
@@ -81,7 +95,81 @@ describe('createEventHistoryService', () => {
   it("conserve le temps restant d'après l'événement", async () => {
     await service.record(makeEvent(), { seconds: 180, applied: true, reason: 'sub' }, state);
 
-    expect((await service.list(10))[0]?.remainingMsAfter).toBe(state.remainingMs);
+    expect((await service.list(10))[0]).toMatchObject({ remainingMsAfter: state.remainingMs });
+  });
+
+  it('marque un soutien consigné de la nature « support »', async () => {
+    await service.record(makeEvent(), { seconds: 180, applied: true, reason: 'sub' }, state);
+
+    expect((await service.list(1))[0]).toMatchObject({ kind: 'support', id: 'evt-1' });
+  });
+
+  it('relit à l’identique, comme un soutien, une ligne écrite avant les gestes manuels', async () => {
+    const legacy = {
+      id: 'evt-ancien',
+      type: 'gift',
+      occurredAt: 1,
+      recordedAt: 2,
+      userId: '9',
+      userName: 'Ancien',
+      source: 'manual',
+      detail: 5,
+      rewardSeconds: 900,
+      applied: true,
+      reason: 'gift',
+      remainingMsAfter: 1_000,
+    };
+    await writeFile(join(directory, 'events-2026-07-31.jsonl'), `${JSON.stringify(legacy)}\n`);
+
+    expect(await service.list(10)).toEqual([{ kind: 'support', ...legacy }]);
+  });
+
+  it('consigne un geste manuel tel quel', async () => {
+    const action = makeAction('action-1');
+
+    await service.recordAction(action);
+
+    expect(await service.list(10)).toEqual([action]);
+  });
+
+  it('mêle soutiens et gestes, du plus récent au plus ancien', async () => {
+    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state);
+    await service.recordAction(makeAction('action-1'));
+    await service.record(
+      makeEvent({ id: 'evt-2' }),
+      { seconds: 60, applied: true, reason: 'sub' },
+      state,
+    );
+
+    expect((await service.list(10)).map((entry) => entry.id)).toEqual([
+      'evt-2',
+      'action-1',
+      'evt-1',
+    ]);
+  });
+
+  it('écarte un geste mal formé sans perdre les autres lignes', async () => {
+    await service.recordAction(makeAction('action-1'));
+
+    const [file] = await readdir(directory);
+    const malformed = { kind: 'action', id: 'action-x', gesture: { action: 'config.import' } };
+    await writeFile(join(directory, file ?? ''), `${JSON.stringify(malformed)}\n`, { flag: 'a' });
+
+    await service.recordAction(makeAction('action-2'));
+
+    expect((await service.list(10)).map((entry) => entry.id)).toEqual(['action-2', 'action-1']);
+  });
+
+  it("n'interrompt jamais un geste si l'écriture de sa trace échoue", async () => {
+    const broken = createEventHistoryService({
+      directory: join(directory, 'fichier-occupant'),
+      logger: createLogger({ level: 'error', sinks: [SILENT_SINK] }),
+      retentionDays: 90,
+    });
+
+    await writeFile(join(directory, 'fichier-occupant'), 'ce n’est pas un répertoire', 'utf8');
+
+    await expect(broken.recordAction(makeAction('action-1'))).resolves.toBeUndefined();
   });
 
   it('rend les entrées de la plus récente à la plus ancienne', async () => {

@@ -65,7 +65,7 @@ graph TD
 
 **`core/chat/` illustre le principe jusqu'au bout.** Reconnaître un préfixe `!`, lire un nombre de secondes, décider si l'auteur est diffuseur ou modérateur, refuser une durée au-delà du plafond : tout cela est pur, sans horloge ni réseau, et se vérifie en conteneur. Le service ne connaît ni le WebSocket qui lui a apporté le message, ni le compteur qu'il fera bouger — il rend un événement de domaine, une action à exécuter, ou une raison d'avoir écarté le message.
 
-**Toutes les commandes ne créditent pas du temps.** `!pause` et `!reprendre` sont des **actions d'état** : elles n'ont ni récompense ni entrée d'historique, et ne traversent donc ni le barème ni l'historique. C'est la raison pour laquelle le service rend une union à trois branches plutôt qu'un événement de domaine forcé qui ne créditerait rien. Elles se lisent aussi sur une porte d'autorisation plus étroite : le badge `broadcaster` seul, là où `!addtime` accepte aussi les modérateurs.
+**Toutes les commandes ne créditent pas du temps.** `!pause` et `!reprendre` sont des **actions d'état** : elles n'ont pas de récompense et ne traversent pas le barème. C'est la raison pour laquelle le service rend une union à trois branches plutôt qu'un événement de domaine forcé qui ne créditerait rien. L'application les confie au service des gestes manuels, qui les consigne comme tels, signées de leur auteur. Elles se lisent aussi sur une porte d'autorisation plus étroite : le badge `broadcaster` seul, là où `!addtime` accepte aussi les modérateurs.
 
 **`core/goals/` compte les promesses, jamais les secondes.** Un subathon tient sur une échelle de paliers nommés — « à 50 subs je me rase la tête » — que le compteur seul ne dit pas. Deux modules purs s'en chargent : l'un traduit un événement en points gagnés, selon un barème de points indépendant du barème de temps, l'autre traduit un compte en position sur l'échelle et rend les paliers qu'un événement traverse. Un don groupé de cent abonnements franchit plusieurs promesses d'un coup, et elles doivent toutes pouvoir être annoncées.
 
@@ -154,12 +154,14 @@ Producteurs et consommateurs ne se connaissent pas. Le catalogue est un type uni
 | `update-notice.json` | Quand une mise à jour a remis la barre d'objectif aux valeurs de départ, et à l'acquittement de l'annonce. Un état, comme le suivant |
 | `happy-hour-schedule.json` | À la pose, à l'annulation et à chaque transition de la plage programmée du Happy Hour, atomique. Un état et non un réglage : il n'est ni exporté ni importé avec la configuration |
 | `secrets.json` | Chiffré par DPAPI, jamais en clair |
-| `history/*.jsonl` | Une ligne par événement |
+| `history/*.jsonl` | Une ligne par soutien reçu ou par geste manuel |
 | `logs/*.log` | Journalisation |
 
 **L'écriture atomique** — temporaire, `fsync`, `.bak`, `rename` — et le repli en cascade à la lecture sont détaillés dans [CRASH-RECOVERY.md](CRASH-RECOVERY.md).
 
 **L'historique est en JSON Lines** et non en JSON : une ligne corrompue n'emporte pas les autres, et l'ajout ne demande pas de relire le fichier entier.
+
+**Une ligne d'historique a une nature** : `support` pour un événement Twitch, `action` pour un geste manuel. Une ligne écrite avant l'apparition des gestes n'a pas de nature et se relit comme un soutien. Un geste — pause, ajout de temps, compte de la barre écrit, Happy Hour programmé, test de l'overlay, et leurs pareils — ne devient jamais un `DomainEvent` : il déclencherait le barème et la barre d'objectif, ce qu'un ajustement ne doit pas faire. `core/app/manual-action-service.ts` applique le geste sur le service concerné puis le consigne avec son auteur (le panneau, ou le compte Twitch qui a tapé la commande) et son effet. Sa table de gestionnaires est indexée sur l'union fermée des gestes : un geste ajouté sans gestionnaire ne compile pas. Un geste qui ne change rien ne laisse aucune ligne, et une ligne qui ne s'écrit pas n'empêche jamais le geste.
 
 ## 7. Le magasin de secrets
 
