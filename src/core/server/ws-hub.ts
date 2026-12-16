@@ -349,6 +349,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
         wsPort: getWsPort(),
         overlay: getConfig().overlay,
         goalOverlay: getConfig().goals.overlay,
+        supportersOverlay: getConfig().supporters,
         happyHour: getConfig().rewards.happyHour,
         happyHourSchedule: getHappyHourSchedule(),
       });
@@ -378,6 +379,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
         type: 'config',
         overlay: getConfig().overlay,
         goalOverlay: getConfig().goals.overlay,
+        supportersOverlay: getConfig().supporters,
         happyHour: getConfig().rewards.happyHour,
         happyHourSchedule: getHappyHourSchedule(),
       });

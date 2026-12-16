@@ -193,6 +193,49 @@ export type Channel = (typeof CHANNELS)[number];
 
 export const DEFAULT_CHANNELS: readonly Channel[] = CHANNELS;
 
+export interface SupportersBlockConfig {
+  enabled: boolean;
+  title: string;
+  count: number;
+}
+
+export interface SupportersConfig {
+  recent: SupportersBlockConfig;
+  top: SupportersBlockConfig & { showPoints: boolean };
+  overlay: {
+    fontFamily: string;
+    fontSize: number;
+    fontWeight: number;
+    letterSpacing: number;
+    color: string;
+    titleColor: string;
+    pointsColor: string;
+    textAlign: 'left' | 'center' | 'right';
+    background: {
+      color: string;
+      opacity: number;
+      radius: number;
+    };
+    shadow: {
+      enabled: boolean;
+      color: string;
+      blur: number;
+      offsetX: number;
+      offsetY: number;
+    };
+    outline: {
+      enabled: boolean;
+      color: string;
+      width: number;
+    };
+    glow: {
+      enabled: boolean;
+      color: string;
+      radius: number;
+    };
+  };
+}
+
 /** La plage programmée du Happy Hour : deux horodatages absolus, en millisecondes. */
 export interface HappyHourSchedule {
   readonly startAt: number;
@@ -207,6 +250,7 @@ export interface HelloMessage {
   readonly wsPort: number;
   readonly overlay: OverlayConfig;
   readonly goalOverlay: GoalOverlayConfig;
+  readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: HappyHourSchedule | null;
 }
@@ -253,6 +297,7 @@ export interface ConfigMessage {
   readonly type: 'config';
   readonly overlay: OverlayConfig;
   readonly goalOverlay: GoalOverlayConfig;
+  readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: HappyHourSchedule | null;
 }

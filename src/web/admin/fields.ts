@@ -640,9 +640,149 @@ const SETTINGS_FIELDS: readonly AdminField[] = [
 
 ];
 
+const SUPPORTERS_VIEW = 'supporters-appearance';
+
+function supportersColor(selector: string, path: string, label: string): AdminField {
+  return { selector, path, label, view: SUPPORTERS_VIEW, kind: 'color' };
+}
+
+function supportersPixels(
+  selector: string,
+  path: string,
+  label: string,
+  min: number,
+  max: number,
+): AdminField {
+  return { selector, path, label, view: SUPPORTERS_VIEW, kind: 'number', min, max, slider: true, unit: 'px' };
+}
+
+function supportersToggle(selector: string, path: string, label: string, hint?: string): AdminField {
+  const field = { selector, path, label, view: SUPPORTERS_VIEW, kind: 'boolean' } as const;
+  return hint === undefined ? field : { ...field, hint };
+}
+
+function supportersBlockFields(block: 'recent' | 'top', prefix: string): readonly AdminField[] {
+  return [
+    supportersToggle(`#sup-${prefix}-enabled`, `supporters.${block}.enabled`, 'Afficher ce bloc'),
+    {
+      selector: `#sup-${prefix}-title`,
+      path: `supporters.${block}.title`,
+      label: 'Titre',
+      hint: 'Vide, le bloc s’affiche sans titre.',
+      view: SUPPORTERS_VIEW,
+      kind: 'text',
+      allowEmpty: true,
+      max: 40,
+    },
+    {
+      selector: `#sup-${prefix}-count`,
+      path: `supporters.${block}.count`,
+      label: 'Nombre de lignes',
+      view: SUPPORTERS_VIEW,
+      kind: 'integer',
+      min: 1,
+      max: 10,
+      slider: true,
+    },
+  ];
+}
+
+const SUPPORTERS_FIELDS: readonly AdminField[] = [
+  ...supportersBlockFields('recent', 'recent'),
+  ...supportersBlockFields('top', 'top'),
+  supportersToggle(
+    '#sup-top-show-points',
+    'supporters.top.showPoints',
+    'Afficher les points',
+    'Masqués, le top ne montre que les pseudos, dans l’ordre.',
+  ),
+
+  {
+    selector: '#sup-font-family',
+    path: 'supporters.overlay.fontFamily',
+    label: 'Police',
+    hint: 'Polices installées sur la machine uniquement : l’application doit fonctionner hors ligne.',
+    view: SUPPORTERS_VIEW,
+    kind: 'text',
+  },
+  {
+    selector: '#sup-font-size',
+    path: 'supporters.overlay.fontSize',
+    label: 'Taille',
+    view: SUPPORTERS_VIEW,
+    kind: 'integer',
+    min: 1,
+    max: 1_000,
+    slider: true,
+    unit: 'px',
+  },
+  {
+    selector: '#sup-font-weight',
+    path: 'supporters.overlay.fontWeight',
+    label: 'Graisse',
+    view: SUPPORTERS_VIEW,
+    kind: 'integer',
+    min: 100,
+    max: 900,
+    slider: true,
+  },
+  {
+    // Bornes propres à l'interface : le schéma ne borne pas, mais un curseur a besoin d'une course.
+    selector: '#sup-letter-spacing',
+    path: 'supporters.overlay.letterSpacing',
+    label: 'Interlettrage',
+    view: SUPPORTERS_VIEW,
+    kind: 'number',
+    min: -20,
+    max: 40,
+    slider: true,
+    unit: 'px',
+  },
+  supportersColor('#sup-color', 'supporters.overlay.color', 'Couleur du texte'),
+  supportersColor('#sup-title-color', 'supporters.overlay.titleColor', 'Couleur des titres'),
+  supportersColor('#sup-points-color', 'supporters.overlay.pointsColor', 'Couleur des points'),
+  {
+    selector: '#sup-text-align',
+    path: 'supporters.overlay.textAlign',
+    label: 'Alignement',
+    view: SUPPORTERS_VIEW,
+    kind: 'enum',
+    options: ['left', 'center', 'right'],
+  },
+
+  supportersColor('#sup-background-color', 'supporters.overlay.background.color', 'Couleur du fond'),
+  {
+    selector: '#sup-background-opacity',
+    path: 'supporters.overlay.background.opacity',
+    label: 'Opacité du fond',
+    hint: '0 laisse voir la scène à travers le panneau, 1 la masque.',
+    view: SUPPORTERS_VIEW,
+    kind: 'number',
+    min: 0,
+    max: 1,
+    slider: true,
+  },
+  supportersPixels('#sup-background-radius', 'supporters.overlay.background.radius', 'Arrondi des coins', 0, 200),
+
+  supportersToggle('#sup-shadow-enabled', 'supporters.overlay.shadow.enabled', 'Ombre portée'),
+  supportersColor('#sup-shadow-color', 'supporters.overlay.shadow.color', 'Couleur de l’ombre'),
+  supportersPixels('#sup-shadow-blur', 'supporters.overlay.shadow.blur', 'Flou', 0, 100),
+  supportersPixels('#sup-shadow-offset-x', 'supporters.overlay.shadow.offsetX', 'Décalage horizontal', -50, 50),
+  supportersPixels('#sup-shadow-offset-y', 'supporters.overlay.shadow.offsetY', 'Décalage vertical', -50, 50),
+
+  supportersToggle('#sup-outline-enabled', 'supporters.overlay.outline.enabled', 'Contour des lettres'),
+  supportersColor('#sup-outline-color', 'supporters.overlay.outline.color', 'Couleur du contour'),
+  supportersPixels('#sup-outline-width', 'supporters.overlay.outline.width', 'Épaisseur', 0, 20),
+
+  supportersToggle('#sup-glow-enabled', 'supporters.overlay.glow.enabled', 'Halo'),
+  supportersColor('#sup-glow-color', 'supporters.overlay.glow.color', 'Couleur du halo'),
+  supportersPixels('#sup-glow-radius', 'supporters.overlay.glow.radius', 'Rayon', 0, 100),
+];
+
 export const ADMIN_FIELDS: readonly AdminField[] = [
   ...REWARD_FIELDS,
   ...GOAL_FIELDS,
+  ...SUPPORTERS_FIELDS,
   ...APPEARANCE_FIELDS,
   ...TWITCH_FIELDS,
   ...SETTINGS_FIELDS,
@@ -681,6 +821,14 @@ const GROUPS: readonly (readonly [string, string])[] = [
   ['goals.overlay.gradient.', 'Dégradé du texte et de la barre'],
   ['goals.overlay.announce.', 'Annonce d’un palier'],
   ['goals.overlay.', 'Texte'],
+
+  ['supporters.recent.', 'Derniers soutiens'],
+  ['supporters.top.', 'Top contributeurs'],
+  ['supporters.overlay.background.', 'Fond du panneau'],
+  ['supporters.overlay.shadow.', 'Ombre des lignes'],
+  ['supporters.overlay.outline.', 'Contour des lignes'],
+  ['supporters.overlay.glow.', 'Halo des lignes'],
+  ['supporters.overlay.', 'Police et couleurs'],
 
   ['overlay.gradient.', 'Dégradé'],
   ['overlay.frame.', 'Cadre'],

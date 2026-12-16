@@ -458,6 +458,53 @@
               </div>
             </aside>
           </div>
+
+          <div class="workbench" id="panel-supporters-appearance" hidden>
+            <div class="workbench__fields">
+              <div class="card">
+                <p class="card__label">Page des soutiens</p>
+                <p class="card__hint">
+                  Adresse à coller dans une source Navigateur d'OBS : les derniers soutiens et le
+                  top des contributeurs du subathon en cours, en colonne.
+                </p>
+                <span class="copyable copyable--wide">
+                  <code id="supporters-url"></code>
+                  <button class="button button--ghost" type="button" data-copy="supporters-url">
+                    Copier
+                  </button>
+                </span>
+              </div>
+
+              <div class="fields" id="fields-supporters-appearance"></div>
+
+              <div class="actions">
+                <button
+                  class="button button--primary"
+                  type="button"
+                  id="save-supporters-appearance"
+                >
+                  Enregistrer l'apparence des soutiens
+                </button>
+              </div>
+            </div>
+
+            <aside class="workbench__preview">
+              <div class="preview">
+                <p class="card__label">Aperçu</p>
+                <div class="preview__stage" id="supporters-preview-stage">
+                  <iframe
+                    class="preview__frame"
+                    id="supporters-preview"
+                    title="Aperçu de la page des soutiens"
+                  ></iframe>
+                </div>
+                <p class="card__hint">
+                  L'aperçu montre les soutiens réels du subathon en cours. Un test de l'overlay,
+                  depuis le tableau de bord, y ajoute une ligne.
+                </p>
+              </div>
+            </aside>
+          </div>
         </section>
 
         <section class="view" id="view-twitch" hidden>

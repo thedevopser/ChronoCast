@@ -87,7 +87,7 @@ describe('plage du Happy Hour', () => {
     return {
       type: 'config' as const,
       overlay: {} as never,
-      goalOverlay: {} as never,
+      goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour,
       happyHourSchedule,
     };
@@ -105,7 +105,7 @@ describe('plage du Happy Hour', () => {
       port: 3_777,
       wsPort: 3_777,
       overlay: {} as never,
-      goalOverlay: {} as never,
+      goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: false,
       happyHourSchedule: SCHEDULE,
     });
@@ -182,7 +182,7 @@ describe('applyMessage', () => {
       port: 3_777,
       wsPort: 3_777,
       overlay: {} as never,
-      goalOverlay: {} as never,
+      goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: false,
       happyHourSchedule: null,
     });
@@ -199,7 +199,7 @@ describe('applyMessage', () => {
       port: 3_777,
       wsPort: 3_777,
       overlay: {} as never,
-      goalOverlay: {} as never,
+      goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: true,
       happyHourSchedule: null,
     });
@@ -211,14 +211,14 @@ describe('applyMessage', () => {
     const active = applyMessage(createDashboardModel(), {
       type: 'config',
       overlay: {} as never,
-      goalOverlay: {} as never,
+      goalOverlay: {} as never, supportersOverlay: {} as never,
       happyHour: true,
       happyHourSchedule: null,
     });
 
     expect(active.happyHour).toBe(true);
 
-    const éteint = applyMessage(active, { type: 'config', overlay: {} as never, goalOverlay: {} as never, happyHour: false, happyHourSchedule: null });
+    const éteint = applyMessage(active, { type: 'config', overlay: {} as never, goalOverlay: {} as never, supportersOverlay: {} as never, happyHour: false, happyHourSchedule: null });
 
     expect(éteint.happyHour).toBe(false);
   });

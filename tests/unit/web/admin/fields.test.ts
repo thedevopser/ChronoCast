@@ -287,6 +287,18 @@ describe('regroupement', () => {
     ]);
   });
 
+  it('range les réglages de la page des soutiens par bloc, puis par apparence', () => {
+    expect(groupsOf('supporters-appearance')).toStrictEqual([
+      'Derniers soutiens',
+      'Top contributeurs',
+      'Fond du panneau',
+      'Ombre des lignes',
+      'Contour des lignes',
+      'Halo des lignes',
+      'Police et couleurs',
+    ]);
+  });
+
   // La vue Objectifs ne porte plus que les promesses et leur comptage : y laisser un réglage
   // d'apparence rouvrirait le mélange des deux métiers que l'onglet vient de défaire.
   it('ne laisse aucun réglage d’apparence dans la vue Objectifs', () => {

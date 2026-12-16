@@ -183,6 +183,12 @@ describe('createWsHub', () => {
       separate.stop();
     });
 
+    it('transmet les réglages de la page des soutiens dès l’accueil, et eux seuls', () => {
+      hub.accept(client.socket, {});
+
+      expect(client.sent[0]?.['supportersOverlay']).toEqual(DEFAULT_CONFIG.supporters);
+    });
+
     it("transmet la configuration d'overlay dès l'accueil", () => {
       hub.accept(client.socket, {});
 
@@ -424,6 +430,16 @@ describe('createWsHub', () => {
       });
 
       expect(messagesOfType(client, 'log')).toHaveLength(1);
+    });
+
+    it('diffuse les nouveaux réglages de la page des soutiens', () => {
+      config = configSchema.parse({ supporters: { top: { count: 3 } } });
+
+      hub.publishConfig();
+
+      expect(messagesOfType(client, 'config').at(-1)?.['supportersOverlay']).toMatchObject({
+        top: { count: 3 },
+      });
     });
 
     it("diffuse la nouvelle configuration d'overlay", () => {

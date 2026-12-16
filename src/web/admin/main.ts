@@ -862,6 +862,14 @@ function start(): void {
       payloadKey: 'goalOverlay',
       loaded: false,
     },
+    'supporters-appearance': {
+      stage: requireElement(document, '#supporters-preview-stage'),
+      frame: requireElement(document, '#supporters-preview') as HTMLIFrameElement,
+      page: '/supporters',
+      prefix: 'supporters.',
+      payloadKey: 'supportersOverlay',
+      loaded: false,
+    },
   };
 
   function fitStage(panel: AppearancePanel): void {
@@ -1543,6 +1551,11 @@ function start(): void {
 
   setText(requireElement(document, '#overlay-url'), `${window.location.origin}/overlay`, 200);
   setText(requireElement(document, '#goal-url'), `${window.location.origin}/goal`, 200);
+  setText(
+    requireElement(document, '#supporters-url'),
+    `${window.location.origin}/supporters`,
+    200,
+  );
 
   const client = createWsClient({
     url: resolveWebSocketUrl({
