@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChronoCast — Soutiens</title>
+
+    <meta name="chronocast-ws-port" content="__CHRONOCAST_WS_PORT__" />
+
+    <link rel="stylesheet" href="/supporters/supporters.css" />
+
+    <link rel="stylesheet" href="/custom.css" />
+  </head>
+
+  <body>
+    <main class="panel" id="panel" hidden>
+      <section class="block" id="recent-block" hidden>
+        <h2 class="block__title" id="recent-title"></h2>
+        <ol class="block__list" id="recent-list"></ol>
+        <p class="block__waiting" id="recent-waiting" hidden></p>
+      </section>
+
+      <section class="block" id="top-block" hidden>
+        <h2 class="block__title" id="top-title"></h2>
+        <ol class="block__list" id="top-list"></ol>
+        <p class="block__waiting" id="top-waiting" hidden></p>
+      </section>
+    </main>
+
+    <script type="module" src="/supporters/main.js"></script>
+  </body>
+</html>

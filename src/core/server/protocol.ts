@@ -1,15 +1,16 @@
 import { z } from 'zod';
 
 import type { CounterChangeOrigin, TwitchConnectionStatus } from '../app/app-events.js';
-import type { GoalOverlayConfig, OverlayConfig } from '../config/schema.js';
+import type { GoalOverlayConfig, OverlayConfig, SupportersConfig } from '../config/schema.js';
 import type { CounterState } from '../counter/counter-state.js';
 import type { DomainEvent } from '../events/domain-event.js';
 import type { LogRecord } from '../logging/logger.js';
 import type { OneShotWindow } from '../schedule/one-shot-window.js';
+import type { SupportersFeed } from '../summary/supporters-feed.js';
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
-export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal'] as const;
+export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal', 'supporters'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export const DEFAULT_CHANNELS: readonly Channel[] = CHANNELS;
@@ -25,6 +26,10 @@ export interface HelloMessage {
   // L'apparence de la page /goal seule, et jamais le reste du sous-arbre : la Browser Source n'a
   // que faire de l'échelle ni du nombre de bits, et le WebSocket est lisible sur la boucle locale.
   readonly goalOverlay: GoalOverlayConfig;
+
+  // Tout le sous-arbre de la page /supporters : ses interrupteurs, titres et nombres de lignes
+  // décident de ce qu'elle affiche autant que ses couleurs.
+  readonly supportersOverlay: SupportersConfig;
 
   readonly happyHour: boolean;
 
@@ -75,6 +80,7 @@ export interface ConfigMessage {
   readonly type: 'config';
   readonly overlay: OverlayConfig;
   readonly goalOverlay: GoalOverlayConfig;
+  readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: OneShotWindow | null;
 }
@@ -96,6 +102,12 @@ export interface GoalMessage {
   readonly crossed: readonly { readonly target: number; readonly label: string }[];
 }
 
+// Les derniers soutiens et le top du subathon en cours, recalculés depuis l'historique : la page
+// /supporters les affiche tels quels et n'a aucun état propre.
+export interface SupportersMessage extends SupportersFeed {
+  readonly type: 'supporters';
+}
+
 export interface PongMessage {
   readonly type: 'pong';
 }
@@ -115,6 +127,7 @@ export type ServerMessage =
   | LogMessage
   | ConfigMessage
   | GoalMessage
+  | SupportersMessage
   | PongMessage
   | ErrorMessage;
 
@@ -132,6 +145,8 @@ export function channelOf(message: ServerMessage): Channel | null {
       return 'twitch';
     case 'goal':
       return 'goal';
+    case 'supporters':
+      return 'supporters';
     case 'hello':
     case 'state':
     case 'pong':

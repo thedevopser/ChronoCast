@@ -186,12 +186,55 @@ export interface GoalOverlayConfig {
   };
 }
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
-export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal'] as const;
+export const CHANNELS = ['counter', 'event', 'log', 'config', 'twitch', 'goal', 'supporters'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export const DEFAULT_CHANNELS: readonly Channel[] = CHANNELS;
+
+export interface SupportersBlockConfig {
+  enabled: boolean;
+  title: string;
+  count: number;
+}
+
+export interface SupportersConfig {
+  recent: SupportersBlockConfig;
+  top: SupportersBlockConfig & { showPoints: boolean };
+  overlay: {
+    fontFamily: string;
+    fontSize: number;
+    fontWeight: number;
+    letterSpacing: number;
+    color: string;
+    titleColor: string;
+    pointsColor: string;
+    textAlign: 'left' | 'center' | 'right';
+    background: {
+      color: string;
+      opacity: number;
+      radius: number;
+    };
+    shadow: {
+      enabled: boolean;
+      color: string;
+      blur: number;
+      offsetX: number;
+      offsetY: number;
+    };
+    outline: {
+      enabled: boolean;
+      color: string;
+      width: number;
+    };
+    glow: {
+      enabled: boolean;
+      color: string;
+      radius: number;
+    };
+  };
+}
 
 /** La plage programmée du Happy Hour : deux horodatages absolus, en millisecondes. */
 export interface HappyHourSchedule {
@@ -207,6 +250,7 @@ export interface HelloMessage {
   readonly wsPort: number;
   readonly overlay: OverlayConfig;
   readonly goalOverlay: GoalOverlayConfig;
+  readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: HappyHourSchedule | null;
 }
@@ -253,6 +297,7 @@ export interface ConfigMessage {
   readonly type: 'config';
   readonly overlay: OverlayConfig;
   readonly goalOverlay: GoalOverlayConfig;
+  readonly supportersOverlay: SupportersConfig;
   readonly happyHour: boolean;
   readonly happyHourSchedule: HappyHourSchedule | null;
 }
@@ -282,6 +327,25 @@ export interface ErrorMessage {
   readonly message: string;
 }
 
+export interface SupporterLine {
+  readonly id: string;
+  readonly userName: string;
+  readonly type: 'sub' | 'resub' | 'gift' | 'bits';
+  readonly amount: number | null;
+}
+
+export interface SupportersContributor {
+  readonly userId: string;
+  readonly userName: string;
+  readonly points: number;
+}
+
+export interface SupportersMessage {
+  readonly type: 'supporters';
+  readonly recent: readonly SupporterLine[];
+  readonly top: readonly SupportersContributor[];
+}
+
 export type ServerMessage =
   | HelloMessage
   | StateMessage
@@ -291,6 +355,7 @@ export type ServerMessage =
   | LogMessage
   | ConfigMessage
   | GoalMessage
+  | SupportersMessage
   | PongMessage
   | ErrorMessage;
 

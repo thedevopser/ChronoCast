@@ -36,6 +36,7 @@ function createHarness(
     history?: Partial<EventHistoryService>;
     creditEvent?: (event: DomainEvent) => Promise<CounterEventOutcome>;
   } = {},
+  traced: string[] = [],
 ): Harness {
   const doubles = createApiDoubles();
   const traces: ManualActionEntry[] = [];
@@ -65,6 +66,9 @@ function createHarness(
           state: doubles.counterState,
         });
       }),
+    onTraced: (gesture) => {
+      traced.push(gesture.action);
+    },
     clock: { now: () => RECORDED_AT, monotonicMs: () => 0 },
     generateId: () => {
       sequence += 1;
@@ -326,6 +330,20 @@ describe('createManualActionService', () => {
 
       expect(harness.traces[0]?.gesture).toMatchObject({ rewardSeconds: 0.6 });
     });
+  });
+
+  it('prévient après chaque geste consigné, et seulement alors', async () => {
+    const traced: string[] = [];
+    const paused = withStatus(harness.doubles.counterState, 'paused');
+    harness = createHarness(
+      { counter: { getState: () => paused, pause: () => Promise.resolve(paused) } },
+      traced,
+    );
+
+    await harness.service.perform({ action: 'counter.reset' }, PANEL_ACTOR);
+    await harness.service.perform({ action: 'counter.pause' }, PANEL_ACTOR);
+
+    expect(traced).toEqual(['counter.reset']);
   });
 
   it('donne à chaque trace son propre identifiant', async () => {

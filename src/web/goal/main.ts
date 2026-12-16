@@ -120,6 +120,7 @@ function start(): void {
       case 'event':
       case 'twitch:status':
       case 'log':
+      case 'supporters':
       case 'pong':
       case 'error':
         break;

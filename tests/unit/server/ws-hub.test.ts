@@ -7,6 +7,7 @@ import { configSchema, type ChronoCastConfig } from '../../../src/core/config/sc
 import { createInitialState, type CounterState } from '../../../src/core/counter/counter-state.js';
 import { positionAt } from '../../../src/core/goals/goal-ladder.js';
 import type { GoalSnapshot } from '../../../src/core/goals/goal-service.js';
+import type { SupportersFeed } from '../../../src/core/summary/supporters-feed.js';
 import { createLogger, type LogSink } from '../../../src/core/logging/logger.js';
 import { PROTOCOL_VERSION } from '../../../src/core/server/protocol.js';
 import { createWsHub, type HubTimers, type WsHub } from '../../../src/core/server/ws-hub.js';
@@ -56,6 +57,7 @@ describe('createWsHub', () => {
   let schedule: { startAt: number; endAt: number } | null;
   let counter: CounterState;
   let goal: GoalSnapshot;
+  let supporters: SupportersFeed;
   let monotonic: number;
   let client: SocketDouble;
 
@@ -76,12 +78,16 @@ describe('createWsHub', () => {
       tiers: LADDER,
     };
     monotonic = 0;
+    supporters = {
+      recent: [{ id: 'evt-1', userName: 'Alice', type: 'bits', amount: 500 }],
+      top: [{ userId: '1', userName: 'Alice', points: 500 }],
+    };
 
     hub = createWsHub({
       bus,
       getConfig: () => config,
       getHappyHourSchedule: () => schedule,
-      getSnapshot: () => ({ counter, twitch: { status: 'ready' }, goal }),
+      getSnapshot: () => ({ counter, twitch: { status: 'ready' }, goal, supporters }),
       clock: { now: () => 1_000, monotonicMs: () => monotonic },
       timers: timers.timers,
       getPort: () => 3_777,
@@ -117,6 +123,12 @@ describe('createWsHub', () => {
       expect(message?.['crossed']).toEqual([]);
     });
 
+    it('envoie les derniers soutiens et le top à la connexion, sans attendre le prochain soutien', () => {
+      hub.accept(client.socket, {});
+
+      expect(messagesOfType(client, 'supporters')[0]).toEqual({ type: 'supporters', ...supporters });
+    });
+
     it('joint les portées manquantes à l’état', () => {
       const incomplet = createWsHub({
         bus,
@@ -126,6 +138,7 @@ describe('createWsHub', () => {
           counter,
           twitch: { status: 'ready', missingScopes: ['user:read:chat', 'user:bot'] },
           goal,
+          supporters,
         }),
         clock: { now: () => 1_000, monotonicMs: () => monotonic },
         timers: timers.timers,
@@ -152,7 +165,7 @@ describe('createWsHub', () => {
         bus,
         getConfig: () => config,
         getHappyHourSchedule: () => schedule,
-        getSnapshot: () => ({ counter, twitch: { status: 'ready' }, goal }),
+        getSnapshot: () => ({ counter, twitch: { status: 'ready' }, goal, supporters }),
         clock: { now: () => 1_000, monotonicMs: () => monotonic },
         timers: timers.timers,
         getPort: () => 3_777,
@@ -168,6 +181,12 @@ describe('createWsHub', () => {
       expect(other.sent[0]).toMatchObject({ type: 'hello', port: 3_777, wsPort: 3_778 });
 
       separate.stop();
+    });
+
+    it('transmet les réglages de la page des soutiens dès l’accueil, et eux seuls', () => {
+      hub.accept(client.socket, {});
+
+      expect(client.sent[0]?.['supportersOverlay']).toEqual(DEFAULT_CONFIG.supporters);
     });
 
     it("transmet la configuration d'overlay dès l'accueil", () => {
@@ -413,6 +432,16 @@ describe('createWsHub', () => {
       expect(messagesOfType(client, 'log')).toHaveLength(1);
     });
 
+    it('diffuse les nouveaux réglages de la page des soutiens', () => {
+      config = configSchema.parse({ supporters: { top: { count: 3 } } });
+
+      hub.publishConfig();
+
+      expect(messagesOfType(client, 'config').at(-1)?.['supportersOverlay']).toMatchObject({
+        top: { count: 3 },
+      });
+    });
+
     it("diffuse la nouvelle configuration d'overlay", () => {
       hub.publishConfig();
 
@@ -544,6 +573,23 @@ describe('createWsHub', () => {
       bus.emit('goals:changed', { snapshot: goal, crossed: [] });
 
       expect(messagesOfType(client, 'goal')).toHaveLength(before);
+    });
+
+    it('diffuse chaque nouveau calcul des soutiens', () => {
+      const next: SupportersFeed = { recent: [], top: [{ userId: '2', userName: 'Bob', points: 900 }] };
+
+      bus.emit('supporters:changed', next);
+
+      expect(messagesOfType(client, 'supporters').at(-1)).toEqual({ type: 'supporters', ...next });
+    });
+
+    it('n’envoie rien sur le canal des soutiens à qui ne s’y abonne pas', () => {
+      client.receive(JSON.stringify({ type: 'subscribe', channels: ['goal'] }));
+      const before = messagesOfType(client, 'supporters').length;
+
+      bus.emit('supporters:changed', supporters);
+
+      expect(messagesOfType(client, 'supporters')).toHaveLength(before);
     });
 
     it('répond à un ping', () => {

@@ -64,6 +64,7 @@ const HELLO = {
   wsPort: 3777,
   overlay: DEFAULT_CONFIG.overlay,
   goalOverlay: DEFAULT_CONFIG.goals.overlay,
+  supportersOverlay: DEFAULT_CONFIG.supporters,
   happyHour: false,
   happyHourSchedule: null,
 };
@@ -187,6 +188,7 @@ describe('carte Happy Hour du tableau de bord', () => {
       type: 'config',
       overlay: DEFAULT_CONFIG.overlay,
       goalOverlay: DEFAULT_CONFIG.goals.overlay,
+      supportersOverlay: DEFAULT_CONFIG.supporters,
       happyHour: false,
       happyHourSchedule: { startAt: now + 3_600_000, endAt: now + 7_200_000 },
     });
@@ -766,5 +768,17 @@ describe('remise à zéro du compteur', () => {
     expect(resets()).toBe(before + 1);
     expect(element('#reset').textContent).toBe('Remettre à zéro');
     expect(element('#reset-reminder').hidden).toBe(true);
+  });
+});
+
+describe('onglet « Soutiens » de la vue Apparence', () => {
+  it('porte ses réglages, son bouton d’enregistrement et un aperçu de la page /supporters', () => {
+    expect(document.querySelector('#fields-supporters-appearance #sup-top-count')).not.toBeNull();
+    expect(element('#save-supporters-appearance')).not.toBeNull();
+    expect(element('#supporters-preview').tagName).toBe('IFRAME');
+  });
+
+  it('donne l’adresse de la page à coller dans OBS', () => {
+    expect(element('#supporters-url').textContent).toMatch(/\/supporters$/u);
   });
 });

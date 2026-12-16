@@ -7,7 +7,11 @@ import type { FieldViewId } from './router.js';
  * Un onglet **est** une vue à champs, ce qui lui donne sans câblage son conteneur `#fields-<id>`,
  * son bouton `#save-<id>` et son jeu de descripteurs.
  */
-export const APPEARANCE_TABS = ['appearance', 'goal-appearance'] as const satisfies readonly FieldViewId[];
+export const APPEARANCE_TABS = [
+  'appearance',
+  'goal-appearance',
+  'supporters-appearance',
+] as const satisfies readonly FieldViewId[];
 
 export type AppearanceTabId = (typeof APPEARANCE_TABS)[number];
 
@@ -16,6 +20,7 @@ export const DEFAULT_APPEARANCE_TAB: AppearanceTabId = 'appearance';
 export const APPEARANCE_TAB_LABELS: Readonly<Record<AppearanceTabId, string>> = {
   appearance: 'Compteur',
   'goal-appearance': 'Barre d’objectif',
+  'supporters-appearance': 'Soutiens',
 };
 
 export function tabFromValue(value: string | undefined): AppearanceTabId {

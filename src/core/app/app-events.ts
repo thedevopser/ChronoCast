@@ -4,6 +4,7 @@ import type { RewardComputation } from '../counter/reward-engine.js';
 import type { DomainEvent } from '../events/domain-event.js';
 import type { GoalSnapshot } from '../goals/goal-service.js';
 import type { OAuthOutcome } from '../server/oauth-callback.js';
+import type { SupportersFeed } from '../summary/supporters-feed.js';
 
 export type CounterChangeOrigin = 'tick' | 'manual' | 'twitch' | 'restore';
 
@@ -69,6 +70,8 @@ export interface AppEvents extends Record<string, unknown> {
   readonly 'counter:persist-failed': CounterPersistFailedPayload;
 
   readonly 'goals:changed': GoalsChangedPayload;
+
+  readonly 'supporters:changed': SupportersFeed;
 
   readonly 'twitch:status': TwitchStatusPayload;
 

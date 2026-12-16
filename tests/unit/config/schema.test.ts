@@ -614,3 +614,47 @@ describe('réglages techniques, hors de portée de la configuration', () => {
     expect(parsed[section] ?? {}).not.toHaveProperty(key);
   });
 });
+
+describe('page des soutiens', () => {
+  const defaults = () => configSchema.parse({}).supporters;
+
+  it('montre les deux blocs, cinq lignes chacun, avec les points du top', () => {
+    expect(defaults().recent).toEqual({ enabled: true, title: 'Derniers soutiens', count: 5 });
+    expect(defaults().top).toEqual({
+      enabled: true,
+      title: 'Top contributeurs',
+      count: 5,
+      showPoints: true,
+    });
+  });
+
+  it('pose un fond semi-transparent et une police lisible par défaut', () => {
+    expect(defaults().overlay).toMatchObject({
+      fontSize: 24,
+      textAlign: 'left',
+      background: { color: '#000000', opacity: 0.6 },
+    });
+  });
+
+  it('complète une configuration écrite avant la page', () => {
+    const parsed = configSchema.parse({ goals: { mode: 'subs' } });
+
+    expect(parsed.supporters.recent.count).toBe(5);
+  });
+
+  it('borne le nombre de lignes de chaque bloc entre 1 et 10', () => {
+    expect(configSchema.safeParse({ supporters: { recent: { count: 0 } } }).success).toBe(false);
+    expect(configSchema.safeParse({ supporters: { top: { count: 11 } } }).success).toBe(false);
+    expect(configSchema.safeParse({ supporters: { top: { count: 10 } } }).success).toBe(true);
+  });
+
+  it('borne la longueur des titres', () => {
+    const tooLong = 'x'.repeat(41);
+
+    expect(configSchema.safeParse({ supporters: { recent: { title: tooLong } } }).success).toBe(false);
+  });
+
+  it('accepte un titre vide, qui masque le titre du bloc', () => {
+    expect(configSchema.parse({ supporters: { top: { title: '' } } }).supporters.top.title).toBe('');
+  });
+});

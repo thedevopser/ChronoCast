@@ -96,6 +96,7 @@ describe('createWsAdapter', () => {
         counter: createInitialState({ initialMs: 43_200_000, now: 1_000 }),
         twitch: { status: 'ready' },
         goal: { subs: 0, reached: [], position: positionAt(0, []), tiers: [] },
+        supporters: { recent: [], top: [] },
       }),
       clock: { now: () => 1_000, monotonicMs: () => 0 },
       timers: {

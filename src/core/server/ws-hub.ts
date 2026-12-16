@@ -6,6 +6,7 @@ import type { CounterState } from '../counter/counter-state.js';
 import type { GoalSnapshot } from '../goals/goal-service.js';
 import type { Logger, LogRecord } from '../logging/logger.js';
 import type { OneShotWindow } from '../schedule/one-shot-window.js';
+import type { SupportersFeed } from '../summary/supporters-feed.js';
 import {
   CHANNELS,
   DEFAULT_CHANNELS,
@@ -43,6 +44,7 @@ export interface HubSnapshot {
     readonly missingScopes?: readonly string[];
   };
   readonly goal: GoalSnapshot;
+  readonly supporters: SupportersFeed;
 }
 
 export interface WsHub {
@@ -258,6 +260,12 @@ export function createWsHub(options: WsHubOptions): WsHub {
       );
 
       subscriptions.push(
+        bus.on('supporters:changed', (feed) => {
+          broadcast({ type: 'supporters', ...feed });
+        }),
+      );
+
+      subscriptions.push(
         bus.on('twitch:status', (payload) => {
           broadcast(
             payload.detail === undefined
@@ -341,6 +349,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
         wsPort: getWsPort(),
         overlay: getConfig().overlay,
         goalOverlay: getConfig().goals.overlay,
+        supportersOverlay: getConfig().supporters,
         happyHour: getConfig().rewards.happyHour,
         happyHourSchedule: getHappyHourSchedule(),
       });
@@ -350,6 +359,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
       // La progression est envoyée d'emblée : une Browser Source qui vient de s'ouvrir ne doit pas
       // rester vide jusqu'au prochain abonnement.
       sendTo(client, goalMessage(getSnapshot().goal, []));
+      sendTo(client, { type: 'supporters', ...getSnapshot().supporters });
     },
 
     clientCount(): number {
@@ -369,6 +379,7 @@ export function createWsHub(options: WsHubOptions): WsHub {
         type: 'config',
         overlay: getConfig().overlay,
         goalOverlay: getConfig().goals.overlay,
+        supportersOverlay: getConfig().supporters,
         happyHour: getConfig().rewards.happyHour,
         happyHourSchedule: getHappyHourSchedule(),
       });

@@ -22,8 +22,12 @@ describe('APPEARANCE_TABS', () => {
     expect(APPEARANCE_TABS[0]).toBe('appearance');
   });
 
-  it('porte les deux pages servies à OBS, et elles seules', () => {
-    expect([...APPEARANCE_TABS]).toStrictEqual(['appearance', 'goal-appearance']);
+  it('porte les trois pages servies à OBS, et elles seules', () => {
+    expect([...APPEARANCE_TABS]).toStrictEqual([
+      'appearance',
+      'goal-appearance',
+      'supporters-appearance',
+    ]);
   });
 
   it('nomme chaque onglet sans le laisser vide', () => {

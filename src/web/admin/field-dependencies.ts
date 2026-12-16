@@ -63,6 +63,12 @@ export const DEPENDENCIES: readonly DependencyRule[] = [
   enables('goals.overlay.glow', ['color', 'radius']),
   enables('goals.overlay.announce', ['durationMs', 'color', 'text']),
 
+  enables('supporters.recent', ['title', 'count']),
+  enables('supporters.top', ['title', 'count', 'showPoints']),
+  enables('supporters.overlay.shadow', ['color', 'blur', 'offsetX', 'offsetY']),
+  enables('supporters.overlay.outline', ['color', 'width']),
+  enables('supporters.overlay.glow', ['color', 'radius']),
+
   {
     when: ['goals.overlay.gradient.onText', 'goals.overlay.gradient.onBar'],
     satisfied: anyTrue,

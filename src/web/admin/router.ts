@@ -28,6 +28,7 @@ export const FIELD_VIEWS = [
   'goals',
   'appearance',
   'goal-appearance',
+  'supporters-appearance',
   'twitch',
   'settings',
 ] as const;

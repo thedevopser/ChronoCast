@@ -69,7 +69,7 @@ Quand un réglage manque, `custom.css` prend le relais. Elle est chargée **en d
 | `.toast__user` | Le pseudonyme dans la bulle |
 | `.toast__reward` | Le gain annoncé dans la bulle |
 
-**La même feuille sert aussi la page `/goal`**, sous le même interrupteur : les deux sources navigateur se personnalisent d'un seul fichier, et rien n'oblige à viser les deux.
+**La même feuille sert aussi la page `/goal`**, sous le même interrupteur : toutes les sources navigateur se personnalisent d'un seul fichier, et rien n'oblige à les viser toutes.
 
 | Sélecteur | Élément de la page `/goal` |
 | --- | --- |
@@ -80,6 +80,16 @@ Quand un réglage manque, `custom.css` prend le relais. Elle est chargée **en d
 | `.bar__count` | Le compte « 12 / 50 » |
 | `.announce` | Le bandeau d'un palier franchi |
 | `.announce__text`, `.announce__label` | Le texte réglé, et le libellé du palier |
+
+**Et la page `/supporters`**, sous le même interrupteur :
+
+| Sélecteur | Élément de la page `/supporters` |
+| --- | --- |
+| `.panel` | Le panneau, qui porte le fond et l'arrondi |
+| `.block` | Un bloc : `#recent-block` pour les derniers soutiens, `#top-block` pour le top |
+| `.block__title` | Le titre d'un bloc |
+| `.line` | Une ligne ; `.line--new` le temps de son arrivée |
+| `.line__rank`, `.line__name`, `.line__detail` | Le rang dans le top, le pseudo, et ce qui a été donné ou les points |
 
 ### Le piège des variables
 
@@ -185,6 +195,17 @@ Celles de la page `/goal` portent toutes le préfixe `--cc-goal-`, si bien qu'au
 | `--cc-goal-bar-border-width`, `--cc-goal-bar-border-color` | Trait de la barre |
 | `--cc-goal-announce-color`, `--cc-goal-announce-duration` | Bandeau d'un palier franchi |
 | `--cc-goal-progress` | Part parcourue du palier courant, entre 0 et 1. **Posée sur la barre à chaque abonnement** : la surcharger fige l'affichage |
+
+Celles de la page `/supporters` portent le préfixe `--cc-sup-` :
+
+| Variable | Rôle |
+| --- | --- |
+| `--cc-sup-font-family`, `--cc-sup-font-size`, `--cc-sup-font-weight`, `--cc-sup-letter-spacing` | Typographie |
+| `--cc-sup-color`, `--cc-sup-title-color`, `--cc-sup-points-color` | Couleur des lignes, des titres de bloc et des montants ou points |
+| `--cc-sup-text-align` | Alignement du texte |
+| `--cc-sup-background`, `--cc-sup-radius` | Fond du panneau, opacité comprise, et son arrondi |
+| `--cc-sup-text-shadow` | Ombre portée **et** halo, empilés |
+| `--cc-sup-outline-width`, `--cc-sup-outline-color` | Contour des lettres |
 
 ## 5. Tester sans attendre un sub
 

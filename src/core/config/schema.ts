@@ -252,6 +252,51 @@ const goalsSchema = z.object({
   overlay: goalOverlaySchema.prefault({}),
 });
 
+// Ce que montre chaque bloc de la page /supporters : la page reçoit dix lignes et n'en affiche que
+// le nombre réglé. Un titre vide masque le titre du bloc.
+const SUPPORTERS_MAX_LINES = 10;
+
+function supportersBlock(title: string) {
+  return z.object({
+    enabled: z.boolean().default(true),
+    title: z.string().max(GOAL_LABEL_MAX_LENGTH).default(title),
+    count: z.number().int().min(1).max(SUPPORTERS_MAX_LINES).default(5),
+  });
+}
+
+const supportersSchema = z.object({
+  recent: supportersBlock('Derniers soutiens').prefault({}),
+
+  top: supportersBlock('Top contributeurs')
+    .extend({ showPoints: z.boolean().default(true) })
+    .prefault({}),
+
+  overlay: z
+    .object({
+      fontFamily: z.string().min(1).default('Inter, Segoe UI, system-ui, sans-serif'),
+      fontSize: z.number().int().positive().default(24),
+      fontWeight: z.number().int().min(100).max(900).default(600),
+      letterSpacing: z.number().default(0),
+      color: hexColor.default('#FFFFFF'),
+      titleColor: hexColor.default('#FFCC00'),
+      pointsColor: hexColor.default('#BFA6FF'),
+      textAlign: z.enum(['left', 'center', 'right']).default('left'),
+
+      background: z
+        .object({
+          color: hexColor.default('#000000'),
+          opacity: z.number().min(0).max(1).default(0.6),
+          radius: z.number().nonnegative().max(200).default(12),
+        })
+        .prefault({}),
+
+      shadow: shadowSchema.prefault({}),
+      outline: outlineSchema.prefault({}),
+      glow: glowSchema.prefault({}),
+    })
+    .prefault({}),
+});
+
 const twitchSchema = z.object({
   clientId: z.string().default(''),
 
@@ -343,6 +388,7 @@ export const configSchema = z.object({
   twitch: twitchSchema.prefault({}),
   server: serverSchema.prefault({}),
   overlay: overlaySchema.prefault({}),
+  supporters: supportersSchema.prefault({}),
   setup: setupSchema.prefault({}),
   app: appSchema.prefault({}),
 });
@@ -354,6 +400,7 @@ export type RewardsConfig = ChronoCastConfig['rewards'];
 export type GoalsConfig = ChronoCastConfig['goals'];
 export type GoalTier = GoalsConfig['tiers'][number];
 export type GoalOverlayConfig = GoalsConfig['overlay'];
+export type SupportersConfig = ChronoCastConfig['supporters'];
 export type TwitchConfig = ChronoCastConfig['twitch'];
 export type ServerConfig = ChronoCastConfig['server'];
 export type OverlayConfig = ChronoCastConfig['overlay'];

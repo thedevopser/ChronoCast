@@ -77,6 +77,24 @@ Elle affiche une barre unique portant le libellé de la promesse en cours et le 
 
 **Tant qu'aucun palier n'est défini, la page reste vide** — c'est l'état éteint des objectifs, et non une erreur.
 
+### Les soutiens, troisième source navigateur
+
+Pour montrer à vos spectateurs qui vient de vous soutenir et qui a le plus contribué, ajoutez une **troisième** source navigateur :
+
+| Champ | Valeur |
+| --- | --- |
+| URL | `http://127.0.0.1:3777/supporters` |
+| Largeur | 480 |
+| Hauteur | 720 |
+
+Elle affiche un panneau en colonne : les **derniers soutiens** en haut — le pseudo et ce qui a été donné, « abonnement », « 500 bits », « 5 subs offerts » —, le plus récent en premier et arrivant en fondu ; puis le **top des contributeurs**, classés par les points qu'ils ont rapportés à la barre d'objectif, les mêmes que dans la vue *Bilan*. Elle se met à jour toute seule pendant le live ; pendant une rafale de subs offerts, elle se rafraîchit au plus une fois toutes les secondes et demie.
+
+**Ce qui n'y figure pas.** Un ajout de temps par `!addtime` n'est pas un soutien de spectateur : il n'apparaît ni dans les derniers soutiens ni dans le top. Un don anonyme apparaît sous « Anonyme » parmi les derniers soutiens, mais jamais dans le top. Un test de l'overlay, lui, s'y affiche : c'est le moyen de juger la page dans OBS sans attendre un vrai soutien.
+
+**La page couvre le subathon en cours**, comme le bilan : avant le premier démarrage du compteur, et après une remise à zéro, chaque bloc affiche « En attente des premiers soutiens ».
+
+**Ses réglages** se trouvent dans la vue *Apparence*, onglet **Soutiens** : chaque bloc s'active séparément, avec son titre — vide, le bloc s'affiche sans titre — et son nombre de lignes, de 1 à 10 ; les points du top peuvent être masqués ; la police, les couleurs du texte, des titres et des points, et le fond du panneau se règlent avec un aperçu. Un seul bloc activé n'occupe que sa place.
+
 ## 5. Le panneau d'administration
 
 Il s'ouvre depuis la fenêtre de ChronoCast, ou dans un navigateur à l'adresse `http://127.0.0.1:3777/admin`.

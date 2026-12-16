@@ -73,6 +73,10 @@ export interface ManualActionServiceOptions {
   readonly clock: Clock;
   readonly generateId: () => string;
   readonly logger: Logger;
+
+  // Appelé après chaque geste qui a laissé une trace : ce qui se calcule depuis l'historique peut
+  // alors se remettre à jour.
+  readonly onTraced?: (gesture: ManualActionGesture) => void;
 }
 
 interface Trace {
@@ -237,6 +241,7 @@ export function createManualActionService(
 
       if (performed.trace !== null) {
         await record(performed.trace, actor);
+        options.onTraced?.(performed.trace.gesture);
       }
 
       return performed.result;
