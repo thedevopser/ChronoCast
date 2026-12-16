@@ -1,3 +1,4 @@
+import { formatCount } from '../shared/count-format.js';
 import { formatReward } from '../shared/time-format.js';
 
 export interface SupportCounts {
@@ -56,10 +57,6 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
 const DISCORD_TOP_SIZE = 5;
 
-// L'espace fine insécable est le séparateur de milliers du français. Le groupement est écrit ici
-// plutôt que confié à `toLocaleString`, dont le séparateur varie selon les données ICU du moteur.
-const THOUSANDS_SEPARATOR = ' ';
-
 const NO_SUBATHON =
   'Aucun subathon en cours : le bilan commence au premier démarrage du compteur.';
 
@@ -88,11 +85,6 @@ const CREDITED_LABELS = [
   ['bits', 'bits'],
   ['command', 'commandes'],
 ] as const;
-
-export function formatCount(value: number): string {
-  const digits = String(Math.trunc(value));
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/gu, THOUSANDS_SEPARATOR);
-}
 
 export function formatDuration(durationMs: number): string {
   const totalMinutes = Math.floor(durationMs / MILLISECONDS_PER_MINUTE);
