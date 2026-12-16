@@ -70,8 +70,7 @@ export function createDashboardModel(): DashboardModel {
 
 function sameCounter(left: CounterState | null, right: CounterState): boolean {
   return (
-    left !== null &&
-    left.remainingMs === right.remainingMs &&
+    left?.remainingMs === right.remainingMs &&
     left.status === right.status &&
     left.updatedAt === right.updatedAt &&
     left.initialMs === right.initialMs &&
@@ -94,8 +93,7 @@ function sameScopes(left: readonly string[], right: readonly string[]): boolean 
 
 function sameGoal(left: GoalView | null, right: GoalView): boolean {
   return (
-    left !== null &&
-    left.subs === right.subs &&
+    left?.subs === right.subs &&
     left.index === right.index &&
     left.total === right.total &&
     left.from === right.from &&

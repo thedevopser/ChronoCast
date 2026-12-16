@@ -93,7 +93,6 @@ export default defineConfig({
           environmentOptions: {
             happyDOM: {
               settings: {
-                disableCSSFileLoading: true,
                 disableJavaScriptFileLoading: true,
                 handleDisabledFileLoadingAsSuccess: true,
               },
