@@ -47,6 +47,7 @@ const BRANCHES: Readonly<Record<string, Shape>> = {
   },
   animation: { onAdd: 'string', durationMs: 'number' },
   toast: { enabled: 'boolean', durationMs: 'number', color: 'string', fontSize: 'number' },
+  elapsed: { enabled: 'boolean', label: 'string', fontSize: 'number', color: 'string' },
 };
 
 export function readPreviewMessage(

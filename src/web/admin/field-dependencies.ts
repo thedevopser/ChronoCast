@@ -38,6 +38,7 @@ export const DEPENDENCIES: readonly DependencyRule[] = [
     'fillOpacity',
   ]),
   enables('overlay.toast', ['durationMs', 'color', 'fontSize']),
+  enables('overlay.elapsed', ['label', 'fontSize', 'color']),
 
   {
     when: ['overlay.gradient.onText', 'overlay.gradient.onFrame'],

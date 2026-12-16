@@ -42,6 +42,15 @@ describe('mutedSelectors', () => {
     expect(muted({ '#overlay-toast-enabled': false })).toContain('#overlay-toast-duration');
   });
 
+  it('grise les réglages de la ligne de temps écoulé tant qu’elle est éteinte', () => {
+    const outcome = muted({ '#overlay-elapsed-enabled': false });
+
+    expect(outcome).toContain('#overlay-elapsed-label');
+    expect(outcome).toContain('#overlay-elapsed-font-size');
+    expect(outcome).toContain('#overlay-elapsed-color');
+    expect(muted({ '#overlay-elapsed-enabled': true })).not.toContain('#overlay-elapsed-label');
+  });
+
   it('ne grise le dégradé que s’il ne porte ni sur le texte ni sur le cadre', () => {
     const off = { '#overlay-gradient-on-text': false, '#overlay-gradient-on-frame': false };
 

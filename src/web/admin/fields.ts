@@ -552,6 +552,30 @@ const APPEARANCE_FIELDS: readonly AdminField[] = [
     slider: true,
     unit: 'px',
   },
+
+  { selector: '#overlay-elapsed-enabled', path: 'overlay.elapsed.enabled', label: 'Ligne de temps écoulé', hint: 'Sous le décompte, depuis le premier démarrage du subathon, pauses comprises.', view: 'appearance', kind: 'boolean' },
+  {
+    selector: '#overlay-elapsed-label',
+    path: 'overlay.elapsed.label',
+    label: 'Libellé',
+    hint: 'Vide, la ligne montre la durée seule.',
+    view: 'appearance',
+    kind: 'text',
+    allowEmpty: true,
+    max: 40,
+  },
+  {
+    selector: '#overlay-elapsed-font-size',
+    path: 'overlay.elapsed.fontSize',
+    label: 'Taille de la ligne',
+    view: 'appearance',
+    kind: 'integer',
+    min: 1,
+    max: 500,
+    slider: true,
+    unit: 'px',
+  },
+  { selector: '#overlay-elapsed-color', path: 'overlay.elapsed.color', label: 'Couleur de la ligne', view: 'appearance', kind: 'color' },
   {
     selector: '#overlay-custom-css',
     path: 'overlay.enableCustomCss',
@@ -837,6 +861,7 @@ const GROUPS: readonly (readonly [string, string])[] = [
   ['overlay.glow.', 'Halo'],
   ['overlay.animation.', 'Animation'],
   ['overlay.toast.', 'Bulles d’annonce'],
+  ['overlay.elapsed.', 'Temps écoulé'],
   ['overlay.', 'Texte du compteur'],
 
   ['twitch.', 'Connexion et souscriptions'],

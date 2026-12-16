@@ -369,6 +369,15 @@ const overlaySchema = z.object({
     })
     .prefault({}),
 
+  elapsed: z
+    .object({
+      enabled: z.boolean().default(false),
+      label: z.string().max(GOAL_LABEL_MAX_LENGTH).default('En live depuis'),
+      fontSize: z.number().int().positive().default(32),
+      color: hexColor.default('#FFFFFF'),
+    })
+    .prefault({}),
+
   enableCustomCss: z.boolean().default(false),
 });
 

@@ -41,5 +41,8 @@ export function overlayCssVariables(config: OverlayConfig): Record<string, strin
     '--cc-toast-color': config.toast.color,
     '--cc-toast-font-size': `${String(config.toast.fontSize)}px`,
     '--cc-toast-duration': `${String(config.toast.durationMs)}ms`,
+
+    '--cc-elapsed-font-size': `${String(config.elapsed.fontSize)}px`,
+    '--cc-elapsed-color': config.elapsed.color,
   };
 }

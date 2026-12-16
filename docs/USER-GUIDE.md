@@ -59,6 +59,8 @@ Dans OBS, sur la scène de votre choix : **+** → **Source navigateur** → nom
 
 Le fond est transparent : le compteur se pose sur votre scène sans rectangle noir. Redimensionnez et déplacez la source comme n'importe quelle autre.
 
+**Une ligne de temps écoulé** peut s'afficher sous le décompte, dans le même cadre : « En live depuis 1j 04:12:33 ». Elle s'active dans la vue *Apparence*, onglet *Compteur*, groupe **Temps écoulé**, où se règlent aussi son libellé — vide, la ligne montre la durée seule —, sa taille et sa couleur ; elle reprend la police, le format et les effets du décompte. Elle compte depuis le premier démarrage du subathon, **pauses comprises**, s'arrête quand le décompte arrive à zéro, et disparaît à la remise à zéro : c'est la durée qu'affiche la vue *Bilan*. Tant qu'aucun subathon n'a démarré, elle reste masquée dans OBS, et l'aperçu du panneau montre une durée d'exemple. Comme elle se cale sur l'heure de l'ordinateur, **un passage à l'heure d'hiver ou d'été la décale d'une heure**. Avec la ligne, portez la hauteur de la source à 250 si le bas est coupé.
+
 Si vous avez changé le port dans les paramètres, remplacez `3777` par le vôtre. L'adresse exacte est affichée dans le panneau et copiable d'un clic depuis l'icône près de l'horloge.
 
 > **Une source navigateur ne se recharge jamais toute seule.** Après un changement d'apparence, faites un clic droit sur la source → **Propriétés** → bouton **Actualiser le cache de la page actuelle**. Il n'y a pas de raccourci clavier pour ça. La case « Actualiser le navigateur lorsque la scène devient active » évite d'y penser : changez de scène et revenez.

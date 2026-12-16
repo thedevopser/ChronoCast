@@ -17,6 +17,7 @@ const BASE: OverlayConfig = {
   glow: { enabled: false, color: '#9146FF', radius: 20 },
   animation: { onAdd: 'pulse', durationMs: 600 },
   toast: { enabled: true, durationMs: 4_000, color: '#9146FF', fontSize: 28 },
+  elapsed: { enabled: false, label: 'En live depuis', fontSize: 32, color: '#FFFFFF' },
   gradient: { onText: false, onFrame: false, from: '#FF3D7F', to: '#FF9A3D', angleDeg: 100 },
   frame: {
     enabled: false,
@@ -130,6 +131,16 @@ describe('overlayCssVariables', () => {
       expect(variables['--cc-toast-color']).toBe('#00FF00');
       expect(variables['--cc-toast-font-size']).toBe('32px');
       expect(variables['--cc-toast-duration']).toBe('3000ms');
+    });
+
+    it('reporte la taille et la couleur de la ligne de temps écoulé', () => {
+      const variables = overlayCssVariables({
+        ...BASE,
+        elapsed: { enabled: true, label: 'Depuis', fontSize: 40, color: '#FFCC00' },
+      });
+
+      expect(variables['--cc-elapsed-font-size']).toBe('40px');
+      expect(variables['--cc-elapsed-color']).toBe('#FFCC00');
     });
   });
 

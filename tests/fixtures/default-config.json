@@ -217,6 +217,12 @@
       "color": "#9146FF",
       "fontSize": 28
     },
+    "elapsed": {
+      "enabled": false,
+      "label": "En live depuis",
+      "fontSize": 32,
+      "color": "#FFFFFF"
+    },
     "enableCustomCss": false
   },
   "supporters": {
