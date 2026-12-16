@@ -67,6 +67,7 @@ import {
 import { previewScale } from './preview-stage.js';
 import { PREVIEW_MESSAGE_TYPE } from '../overlay/preview.js';
 import { describeEntry, filterHistory, paginate, type HistoryEntry } from './history-view.js';
+import { describeSummary, discordSummary, type SubathonSummary } from './summary-view.js';
 import {
   appendRecords,
   createLogBuffer,
@@ -1257,6 +1258,80 @@ function start(): void {
     void guarded(historyRefresh, refreshHistory);
   });
 
+  let summary: SubathonSummary | null = null;
+
+  const summaryCopy = button('#summary-copy');
+  const summaryRefresh = button('#summary-refresh');
+  const summaryContributors = requireElement(document, '#summary-contributors');
+
+  function formatStartDateTime(timestamp: number): string {
+    const date = new Date(timestamp);
+    const day = date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+    const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    return `le ${day} à ${time}`;
+  }
+
+  function paintSummary(): void {
+    if (summary === null) {
+      return;
+    }
+
+    const described = describeSummary(summary, {
+      formatDateTime: formatStartDateTime,
+      unitLabel: unitLabel(),
+    });
+
+    setText(requireElement(document, '#summary-started'), described.started, 200);
+    setText(requireElement(document, '#summary-supports'), described.supports, 300);
+    setText(requireElement(document, '#summary-credited'), described.credited, 200);
+    setText(requireElement(document, '#summary-credited-by-type'), described.creditedByType, 300);
+    setText(requireElement(document, '#summary-manual'), described.manual, 200);
+
+    clearChildren(summaryContributors);
+    for (const contributor of described.contributors) {
+      const row = document.createElement('li');
+      row.className = 'ranking__item';
+
+      const name = document.createElement('span');
+      setText(name, contributor.name);
+
+      const points = document.createElement('span');
+      points.className = 'ranking__points';
+      setText(points, contributor.points);
+
+      row.append(name, points);
+      summaryContributors.append(row);
+    }
+
+    requireElement(document, '#summary-contributors-empty').hidden =
+      described.contributors.length > 0;
+    summaryCopy.disabled = !described.active;
+  }
+
+  async function refreshSummary(): Promise<void> {
+    const payload = await api.get<{ summary: SubathonSummary }>('/api/summary');
+    summary = payload.summary;
+    paintSummary();
+  }
+
+  summaryRefresh.addEventListener('click', () => {
+    void guarded(summaryRefresh, refreshSummary);
+  });
+
+  summaryCopy.addEventListener('click', () => {
+    if (summary === null) {
+      return;
+    }
+    void navigator.clipboard.writeText(discordSummary(summary, unitLabel())).then(
+      () => {
+        showBanner('Résumé copié : collez-le sur Discord.', 'banner--success');
+      },
+      () => {
+        showBanner('Copie impossible : réessayez depuis la vue Bilan.', 'banner--error');
+      },
+    );
+  });
+
   let logs: LogBuffer = createLogBuffer();
   let logsPaused = false;
 
@@ -1412,7 +1487,12 @@ function start(): void {
   buildAppearanceTabs();
   showView(viewFromHash(window.location.hash));
   window.addEventListener('hashchange', () => {
-    showView(viewFromHash(window.location.hash));
+    const view = viewFromHash(window.location.hash);
+    showView(view);
+    // Le bilan se recalcule à chaque lecture : l'ouvrir montre toujours l'état du moment.
+    if (view === 'summary') {
+      void guarded(summaryRefresh, refreshSummary);
+    }
   });
 
   setText(requireElement(document, '#overlay-url'), `${window.location.origin}/overlay`, 200);
@@ -1475,6 +1555,9 @@ function start(): void {
     });
 
   void refreshHistory().catch((error: unknown) => {
+    reportFailure(error);
+  });
+  void refreshSummary().catch((error: unknown) => {
     reportFailure(error);
   });
   void refreshLogs().catch((error: unknown) => {
