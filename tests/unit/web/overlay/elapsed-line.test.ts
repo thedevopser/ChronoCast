@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { elapsedLineText } from '../../../../src/web/overlay/elapsed-line.js';
+import {
+  PREVIEW_SAMPLE_ELAPSED_MS,
+  elapsedLineText,
+  withPreviewSample,
+} from '../../../../src/web/overlay/elapsed-line.js';
 
 const STARTED_AT = Date.UTC(2026, 11, 12, 18, 0, 0);
 const HOUR_MS = 3_600_000;
@@ -83,5 +87,22 @@ describe('elapsedLineText', () => {
     });
 
     expect(text).toBe('En live depuis 00:01:30');
+  });
+});
+
+describe('withPreviewSample', () => {
+  it('donne à un compteur au repos un départ d’exemple, pour que l’aperçu montre la ligne', () => {
+    const now = STARTED_AT;
+
+    expect(withPreviewSample({ startedAt: null, finishedAt: null }, now)).toEqual({
+      startedAt: now - PREVIEW_SAMPLE_ELAPSED_MS,
+      finishedAt: null,
+    });
+  });
+
+  it('laisse intact un subathon démarré', () => {
+    const counter = { startedAt: STARTED_AT, finishedAt: STARTED_AT + HOUR_MS };
+
+    expect(withPreviewSample(counter, STARTED_AT + DAY_MS)).toBe(counter);
   });
 });

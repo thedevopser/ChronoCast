@@ -5,10 +5,11 @@ import {
   setText,
   MAX_TEXT_LENGTH,
 } from '../shared/safe-dom.js';
-import { formatRemaining, formatReward } from '../shared/time-format.js';
+import { formatRemaining, formatReward, type TimeFormatOptions } from '../shared/time-format.js';
 import {
   PROTOCOL_VERSION,
   type Channel,
+  type CounterState,
   type CounterChangeOrigin,
   type DomainEventType,
   type OverlayConfig,
@@ -19,6 +20,7 @@ import { readWebSocketPort, resolveWebSocketUrl } from '../shared/ws-url.js';
 import { overlayCssVariables } from './overlay-style.js';
 import { readPreviewMessage } from './preview.js';
 import { createToastQueue } from '../shared/toast-queue.js';
+import { elapsedLineText, withPreviewSample } from './elapsed-line.js';
 
 const OVERLAY_CHANNELS: readonly Channel[] = ['counter', 'event', 'config'];
 
@@ -64,6 +66,8 @@ function createBrowserSocket(url: string): WsSocket {
 function start(): void {
   const root = document.documentElement;
   const countdownElement = requireElement(document, '#countdown');
+  const elapsedElement = requireElement(document, '#elapsed');
+  const isPreview = window.parent !== window;
   const toastElement = requireElement(document, '#toast');
   const toastLabelElement = requireElement(document, '#toast-label');
   const toastUserElement = requireElement(document, '#toast-user');
@@ -75,7 +79,10 @@ function start(): void {
   let overlayConfig: OverlayConfig | null = null;
   let animationTimer: number | null = null;
 
+  let counterState: CounterState | null = null;
+
   let renderedCountdown = '';
+  let renderedElapsed: string | null = null;
   let renderedToastId: string | null = null;
 
   function applyConfig(config: OverlayConfig): void {
@@ -171,10 +178,12 @@ function start(): void {
         break;
 
       case 'state':
+        counterState = message.counter;
         countdown.sync(message.counter, performance.now(), 'authoritative');
         break;
 
       case 'counter':
+        counterState = message.state;
         countdown.sync(message.state, performance.now(), syncModeOf(message.origin));
         if (message.deltaMs > 0) {
           playAddAnimation();
@@ -214,17 +223,45 @@ function start(): void {
     }
   }
 
+  function currentElapsedText(format: TimeFormatOptions): string | null {
+    if (overlayConfig === null || !overlayConfig.elapsed.enabled || counterState === null) {
+      return null;
+    }
+
+    const wallNow = Date.now();
+    return elapsedLineText({
+      counter: isPreview ? withPreviewSample(counterState, wallNow) : counterState,
+      now: wallNow,
+      label: overlayConfig.elapsed.label,
+      format,
+    });
+  }
+
+  function renderElapsed(format: TimeFormatOptions): void {
+    const text = currentElapsedText(format);
+    if (text === renderedElapsed) {
+      return;
+    }
+
+    elapsedElement.hidden = text === null;
+    setText(elapsedElement, text ?? '', MAX_TEXT_LENGTH);
+    renderedElapsed = text;
+  }
+
   function render(): void {
     const now = performance.now();
-
-    const text = formatRemaining(countdown.remainingAt(now), {
+    const format: TimeFormatOptions = {
       showDays: overlayConfig?.showDays ?? true,
       hideEmptyHours: overlayConfig?.hideEmptyHours ?? false,
-    });
+    };
+
+    const text = formatRemaining(countdown.remainingAt(now), format);
     if (text !== renderedCountdown) {
       setText(countdownElement, text, MAX_TEXT_LENGTH);
       renderedCountdown = text;
     }
+
+    renderElapsed(format);
 
     const toast = toasts.current(now);
     if (toast === null) {

@@ -658,3 +658,33 @@ describe('page des soutiens', () => {
     expect(configSchema.parse({ supporters: { top: { title: '' } } }).supporters.top.title).toBe('');
   });
 });
+
+describe('ligne de temps écoulé de l’overlay', () => {
+  const defaults = () => configSchema.parse({}).overlay.elapsed;
+
+  it('reste éteinte par défaut, pour ne pas changer un overlay déjà en place', () => {
+    expect(defaults()).toEqual({
+      enabled: false,
+      label: 'En live depuis',
+      fontSize: 32,
+      color: '#FFFFFF',
+    });
+  });
+
+  it('complète une configuration écrite avant la ligne', () => {
+    const parsed = configSchema.parse({ overlay: { fontSize: 80 } });
+
+    expect(parsed.overlay.elapsed.label).toBe('En live depuis');
+  });
+
+  it('borne la longueur du libellé et accepte un libellé vide', () => {
+    const tooLong = 'x'.repeat(41);
+
+    expect(configSchema.safeParse({ overlay: { elapsed: { label: tooLong } } }).success).toBe(false);
+    expect(configSchema.parse({ overlay: { elapsed: { label: '' } } }).overlay.elapsed.label).toBe('');
+  });
+
+  it('refuse une taille nulle', () => {
+    expect(configSchema.safeParse({ overlay: { elapsed: { fontSize: 0 } } }).success).toBe(false);
+  });
+});

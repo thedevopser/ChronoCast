@@ -21,6 +21,8 @@
   --cc-toast-color: #9146ff;
   --cc-toast-font-size: 28px;
   --cc-toast-duration: 4000ms;
+  --cc-elapsed-font-size: 32px;
+  --cc-elapsed-color: #ffffff;
 }
 
 html,
@@ -126,6 +128,21 @@ body {
   75% {
     transform: translateX(0.08em);
   }
+}
+
+.elapsed {
+  font-family: var(--cc-font-family);
+  font-size: var(--cc-elapsed-font-size);
+  font-weight: var(--cc-font-weight);
+  letter-spacing: var(--cc-letter-spacing);
+  text-align: var(--cc-text-align);
+  text-shadow: var(--cc-text-shadow);
+  color: var(--cc-elapsed-color);
+
+  -webkit-text-stroke: var(--cc-outline-width) var(--cc-outline-color);
+
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

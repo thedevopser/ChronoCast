@@ -129,6 +129,12 @@ export interface OverlayConfig {
     color: string;
     fontSize: number;
   };
+  elapsed: {
+    enabled: boolean;
+    label: string;
+    fontSize: number;
+    color: string;
+  };
   enableCustomCss: boolean;
 }
 

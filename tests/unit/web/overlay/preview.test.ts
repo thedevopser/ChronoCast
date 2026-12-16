@@ -19,6 +19,7 @@ const OVERLAY: OverlayConfig = {
   glow: { enabled: false, color: '#9146FF', radius: 20 },
   animation: { onAdd: 'pulse', durationMs: 600 },
   toast: { enabled: true, durationMs: 4_000, color: '#9146FF', fontSize: 28 },
+  elapsed: { enabled: false, label: 'En live depuis', fontSize: 32, color: '#FFFFFF' },
   gradient: { onText: false, onFrame: false, from: '#FF3D7F', to: '#FF9A3D', angleDeg: 100 },
   frame: {
     enabled: false,
@@ -79,6 +80,18 @@ describe('readPreviewMessage', () => {
     expect(read({ type: PREVIEW_MESSAGE_TYPE, kind: 'config', overlay: {} })).toBeNull();
     expect(read({ type: PREVIEW_MESSAGE_TYPE, kind: 'config' })).toBeNull();
     expect(read({ type: PREVIEW_MESSAGE_TYPE, kind: 'config', overlay: 'tout blanc' })).toBeNull();
+  });
+
+  it('refuse une configuration sans la ligne de temps écoulé', () => {
+    const { elapsed: _elapsed, ...withoutElapsed } = OVERLAY;
+
+    expect(read({ type: PREVIEW_MESSAGE_TYPE, kind: 'config', overlay: withoutElapsed })).toBeNull();
+  });
+
+  it('refuse un libellé de temps écoulé qui n’est pas un texte', () => {
+    const overlay = { ...OVERLAY, elapsed: { ...OVERLAY.elapsed, label: 42 } };
+
+    expect(read({ type: PREVIEW_MESSAGE_TYPE, kind: 'config', overlay })).toBeNull();
   });
 
   it('refuse une configuration dont une feuille a le mauvais type', () => {

@@ -1,8 +1,10 @@
 import type { CounterState } from '../shared/protocol.js';
 import { formatRemaining, type TimeFormatOptions } from '../shared/time-format.js';
 
+export type ElapsedCounter = Pick<CounterState, 'startedAt' | 'finishedAt'>;
+
 export interface ElapsedLineInput {
-  readonly counter: Pick<CounterState, 'startedAt' | 'finishedAt'>;
+  readonly counter: ElapsedCounter;
   readonly now: number;
   readonly label: string;
   readonly format: TimeFormatOptions;
@@ -23,4 +25,15 @@ export function elapsedLineText(input: ElapsedLineInput): string | null {
   const label = input.label.trim();
 
   return label === '' ? duration : `${label} ${duration}`;
+}
+
+export const PREVIEW_SAMPLE_ELAPSED_MS = ((28 * 60 + 12) * 60 + 33) * 1_000;
+
+/** Sans subathon démarré, l'aperçu du panneau n'aurait rien à montrer de la ligne qu'on y règle. */
+export function withPreviewSample(counter: ElapsedCounter, now: number): ElapsedCounter {
+  if (counter.startedAt !== null) {
+    return counter;
+  }
+
+  return { startedAt: now - PREVIEW_SAMPLE_ELAPSED_MS, finishedAt: null };
 }
