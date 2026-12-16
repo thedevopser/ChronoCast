@@ -40,7 +40,7 @@ export function decideNavigation(
   }
 
   const expected = parse(options.appOrigin);
-  if (expected !== null && target.origin === expected.origin) {
+  if (expected?.origin === target.origin) {
     return 'allow';
   }
 

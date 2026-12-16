@@ -7,7 +7,7 @@ export const GOAL_LABEL_MAX_LENGTH = 40;
 const hexColor = z
   .string()
   .regex(/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, {
-    message: 'couleur hexadécimale attendue, par exemple #FFCC00',
+    error: 'couleur hexadécimale attendue, par exemple #FFCC00',
   });
 
 const seconds = z.number().int().nonnegative();
@@ -97,7 +97,7 @@ const chatCommandSchema = z.object({
   name: z
     .string()
     .regex(/^[a-zA-Z0-9]{1,20}$/, {
-      message: 'nom alphanumérique de 1 à 20 caractères attendu, par exemple addtime',
+      error: 'nom alphanumérique de 1 à 20 caractères attendu, par exemple addtime',
     })
     .default('addtime'),
 
