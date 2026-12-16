@@ -41,6 +41,7 @@ graph TD
     subgraph "web/ — servi au navigateur"
         OVERLAY["overlay/ — Browser Source OBS"]
         GOAL["goal/ — Browser Source des objectifs"]
+        SUPPORTERS["supporters/ — Browser Source des soutiens"]
         ADMIN["admin/ — panneau"]
         SETUP["setup/ — assistant"]
     end
@@ -117,6 +118,7 @@ Un seul serveur HTTP, sur `127.0.0.1:3777` par défaut, avec le WebSocket **atta
 | --- | --- |
 | `/overlay` | La page pour OBS. Aucun jeton CSRF : elle ne mute rien |
 | `/goal` | La barre d'objectif, seconde Browser Source. Aucun jeton non plus, et indépendante de la première |
+| `/supporters` | Les derniers soutiens et le top des contributeurs, troisième Browser Source. Aucun jeton |
 | `/admin` | Le panneau. Jeton CSRF injecté à la volée |
 | `/setup` | L'assistant de première configuration |
 | `/custom.css` | La feuille personnelle, si elle est activée |
@@ -164,6 +166,8 @@ Producteurs et consommateurs ne se connaissent pas. Le catalogue est un type uni
 **Une ligne d'historique a une nature** : `support` pour un événement Twitch, `action` pour un geste manuel. Une ligne écrite avant l'apparition des gestes n'a pas de nature et se relit comme un soutien. Un geste — pause, ajout de temps, compte de la barre écrit, Happy Hour programmé, test de l'overlay, et leurs pareils — ne devient jamais un `DomainEvent` : il déclencherait le barème et la barre d'objectif, ce qu'un ajustement ne doit pas faire. `core/app/manual-action-service.ts` applique le geste sur le service concerné puis le consigne avec son auteur (le panneau, ou le compte Twitch qui a tapé la commande) et son effet. Sa table de gestionnaires est indexée sur l'union fermée des gestes : un geste ajouté sans gestionnaire ne compile pas. Un geste qui ne change rien ne laisse aucune ligne, et une ligne qui ne s'écrit pas n'empêche jamais le geste.
 
 **Le bilan du subathon se recalcule à chaque lecture, il n'est jamais persisté.** `GET /api/summary` lit l'historique depuis le démarrage du compteur (`listSince(startedAt)`, qui n'ouvre que les fichiers des jours concernés) et le confie à `core/summary/subathon-summary.ts`, un module pur. Un agrégat tenu à jour serait un état de plus à persister, à migrer et à désynchroniser, pour quelques milliers de lignes au plus. Chaque soutien enregistre à son arrivée les points qu'il a rapportés à la barre (`goalPoints`, calculé par `pointsGained` avec le barème alors en vigueur) : le classement additionne ces points, sans jamais réécrire la règle de la barre ni convertir des bits cumulés. Une ligne écrite avant n'a pas ce champ, et ses points se recalculent au barème actuel.
+
+**La page `/supporters` n'a aucun état propre : le serveur recalcule et diffuse.** `core/app/supporters-service.ts` garde le dernier résultat de `core/summary/supporters-feed.ts` — les dix derniers soutiens et les dix premiers du classement de `summarizeSubathon`, une vue de l'historique jamais persistée — et le refait après chaque soutien consigné, après un test de l'overlay, une remise à zéro ou une valeur de départ. Les recalculs rapprochés sont regroupés, au plus un toutes les 1,5 s, le dernier d'une rafale étant toujours servi. Le hub envoie ce résultat à chaque connexion et le diffuse sur le canal `supporters` (protocole 4) ; la page ne lit que ce canal et `config`. Une route HTTP publique aurait demandé d'ouvrir l'API sans jeton, et un cumul tenu en mémoire aurait été une seconde façon de compter, à côté du bilan.
 
 ## 7. Le magasin de secrets
 
