@@ -2,6 +2,7 @@ import type {
   CounterState,
   CounterStatus,
   DomainEventType,
+  FreezeSchedule,
   HappyHourSchedule,
   ServerMessage,
   TwitchConnectionStatus,
@@ -47,6 +48,8 @@ export interface DashboardModel {
 
   readonly happyHourSchedule: HappyHourSchedule | null;
 
+  readonly freezeSchedule: FreezeSchedule | null;
+
   // Nulle tant que le serveur n'a rien annoncé : le tableau de bord n'affiche pas une progression
   // qu'il ne connaît pas.
   readonly goal: GoalView | null;
@@ -61,6 +64,7 @@ const EMPTY: DashboardModel = {
   missingScopes: [],
   happyHour: false,
   happyHourSchedule: null,
+  freezeSchedule: null,
   goal: null,
 };
 
@@ -107,6 +111,14 @@ function sameSchedule(left: HappyHourSchedule | null, right: HappyHourSchedule |
   return left?.startAt === right?.startAt && left?.endAt === right?.endAt;
 }
 
+function sameFreeze(left: FreezeSchedule | null, right: FreezeSchedule | null): boolean {
+  return (
+    sameSchedule(left, right) &&
+    left?.mode === right?.mode &&
+    left?.holdsPause === right?.holdsPause
+  );
+}
+
 export function applyMessage(model: DashboardModel, message: ServerMessage): DashboardModel {
   switch (message.type) {
     case 'hello':
@@ -116,6 +128,7 @@ export function applyMessage(model: DashboardModel, message: ServerMessage): Das
         port: message.port,
         happyHour: message.happyHour,
         happyHourSchedule: message.happyHourSchedule,
+        freezeSchedule: message.freezeSchedule,
       };
 
     case 'state': {
@@ -167,12 +180,14 @@ export function applyMessage(model: DashboardModel, message: ServerMessage): Das
 
     case 'config':
       return model.happyHour === message.happyHour &&
-        sameSchedule(model.happyHourSchedule, message.happyHourSchedule)
+        sameSchedule(model.happyHourSchedule, message.happyHourSchedule) &&
+        sameFreeze(model.freezeSchedule, message.freezeSchedule)
         ? model
         : {
             ...model,
             happyHour: message.happyHour,
             happyHourSchedule: message.happyHourSchedule,
+            freezeSchedule: message.freezeSchedule,
           };
 
     case 'goal': {

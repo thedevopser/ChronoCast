@@ -67,6 +67,7 @@ const HELLO = {
   supportersOverlay: DEFAULT_CONFIG.supporters,
   happyHour: false,
   happyHourSchedule: null,
+  freezeSchedule: null,
 };
 
 // La page réelle du panneau, chargée une fois pour tout le fichier.
@@ -191,6 +192,7 @@ describe('carte Happy Hour du tableau de bord', () => {
       supportersOverlay: DEFAULT_CONFIG.supporters,
       happyHour: false,
       happyHourSchedule: { startAt: now + 3_600_000, endAt: now + 7_200_000 },
+      freezeSchedule: null,
     });
     await settle();
 
@@ -290,6 +292,7 @@ describe('vue Happy Hour', () => {
       type: 'config',
       happyHour: true,
       happyHourSchedule: { startAt: now - 60_000, endAt: now + 3_600_000 },
+      freezeSchedule: null,
     });
     await settle();
 

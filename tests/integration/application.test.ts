@@ -1542,6 +1542,26 @@ describe('application complète', () => {
       expect(await currentFreeze()).toBeNull();
     });
 
+    it('annonce la plage aux panneaux ouverts, à la connexion puis à chaque changement', async () => {
+      await mutate('/api/counter/resume');
+      const endAt = Date.now() + 60 * MINUTE;
+      await freeze('PUT', { mode: 'resume', endAt });
+
+      const panel = collect(connectOverlay());
+      await panel.waitFor(() => panel.ofType('hello').length > 0, 'accueil');
+      expect(panel.ofType('hello')[0]?.['freezeSchedule']).toMatchObject({
+        mode: 'resume',
+        endAt,
+        holdsPause: true,
+      });
+
+      await freeze('DELETE');
+      await panel.waitFor(
+        () => panel.ofType('config').some((message) => message['freezeSchedule'] === null),
+        'annulation diffusée',
+      );
+    });
+
     it('annule sans relancer le compteur', async () => {
       await mutate('/api/counter/resume');
       await freeze('PUT', { mode: 'resume', endAt: Date.now() + 60 * MINUTE });

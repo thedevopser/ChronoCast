@@ -587,6 +587,7 @@ export function createApplication(options: ApplicationOptions): Application {
     bus,
     getConfig: () => configService.get(),
     getHappyHourSchedule: () => happyHourSchedule.get(),
+    getFreezeSchedule: () => freezeSchedule.get(),
     getSnapshot: () => ({
       counter: counterService.getState(),
       twitch: composeTwitchStatus(),
