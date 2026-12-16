@@ -348,6 +348,35 @@ export function happyHourScheduleView(
   };
 }
 
+export type FreezeScheduleView = HappyHourScheduleView;
+
+/** Ce que la carte du gel dit de la plage ; l'instant dit si le gel a commencé. */
+export function freezeScheduleView(
+  schedule: FreezeSchedule | null,
+  now: number,
+): FreezeScheduleView {
+  if (schedule === null) {
+    return { summary: '', canSchedule: true, canCancel: false };
+  }
+
+  const end = formatLocalBound(schedule.endAt, now);
+  const pending = { canSchedule: false, canCancel: true };
+
+  if (now < schedule.startAt) {
+    return {
+      summary: `Gel programmé de ${formatLocalBound(schedule.startAt, now)} à ${end}.`,
+      ...pending,
+    };
+  }
+
+  return {
+    summary: schedule.holdsPause
+      ? `Gelé jusqu’à ${end} : le compteur repartira seul.`
+      : `La plage s’efface à ${end} sans relancer le compteur : il est entre vos mains.`,
+    ...pending,
+  };
+}
+
 /**
  * La remise à zéro efface une progression sans retour possible : le premier clic arme, le second
  * exécute. L'instant est passé en argument plutôt que lu d'une horloge interne, pour rester

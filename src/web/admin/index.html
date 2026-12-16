@@ -79,6 +79,40 @@
               </div>
             </div>
 
+            <div class="card" id="freeze-card">
+              <p class="card__label">Programmer un gel</p>
+              <p class="card__hint">
+                Le compteur se met en pause à l'heure de gel et repart seul à l'heure de reprise,
+                une fois. « Reprendre à » gèle tout de suite, ou garde la pause en cours, jusqu'à
+                l'heure dite. Une pause ou une reprise à la main reprend la main sur la plage.
+              </p>
+              <p class="card__hint" id="freeze-summary" hidden></p>
+              <div id="freeze-form">
+                <div class="actions actions--wrap actions--end">
+                  <label class="field field--compact">
+                    <span class="field__label">Gel</span>
+                    <input class="field__input" type="time" id="freeze-start" />
+                  </label>
+                  <label class="field field--compact">
+                    <span class="field__label">Reprise</span>
+                    <input class="field__input" type="time" id="freeze-end" />
+                  </label>
+                  <button class="button" type="button" id="freeze-schedule">Programmer</button>
+                </div>
+                <div class="actions actions--wrap actions--end">
+                  <label class="field field--compact">
+                    <span class="field__label">Reprendre à</span>
+                    <input class="field__input" type="time" id="freeze-resume-at" />
+                  </label>
+                  <button class="button" type="button" id="freeze-resume">Programmer</button>
+                </div>
+              </div>
+              <p class="field__error" id="freeze-error"></p>
+              <div class="actions" id="freeze-cancel-row" hidden>
+                <button class="button" type="button" id="freeze-cancel">Annuler le gel</button>
+              </div>
+            </div>
+
             <div class="card">
               <p class="card__label">Twitch</p>
               <p class="card__value">

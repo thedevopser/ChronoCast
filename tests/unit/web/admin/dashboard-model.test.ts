@@ -5,6 +5,7 @@ import {
   counterControls,
   createDashboardModel,
   formatGoalCount,
+  freezeScheduleView,
   goalModeView,
   goalsResetNotice,
   happyHourLabels,
@@ -153,6 +154,54 @@ describe('plage du Happy Hour', () => {
       const posed = applyMessage(createDashboardModel(), freezeConfig(FREEZE));
 
       expect(applyMessage(posed, freezeConfig({ ...FREEZE }))).toBe(posed);
+    });
+  });
+
+  describe('freezeScheduleView', () => {
+    const START = new Date(2026, 9, 14, 4, 30).getTime();
+    const END = new Date(2026, 9, 14, 10, 0).getTime();
+
+    it('propose de programmer quand il n’y a pas de plage de gel', () => {
+      expect(freezeScheduleView(null, NOW)).toStrictEqual({
+        summary: '',
+        canSchedule: true,
+        canCancel: false,
+      });
+    });
+
+    it('annonce un gel à venir, jour compris', () => {
+      const view = freezeScheduleView(
+        { mode: 'freeze', startAt: START, endAt: END, holdsPause: false },
+        NOW,
+      );
+
+      expect(view).toStrictEqual({
+        summary: 'Gel programmé de demain 04:30 à demain 10:00.',
+        canSchedule: false,
+        canCancel: true,
+      });
+    });
+
+    it('dit jusqu’à quand dure un gel qui tient sa pause', () => {
+      const during = new Date(2026, 9, 14, 5, 0).getTime();
+
+      expect(
+        freezeScheduleView({ mode: 'freeze', startAt: START, endAt: END, holdsPause: true }, during)
+          .summary,
+      ).toBe('Gelé jusqu’à 10:00 : le compteur repartira seul.');
+      expect(
+        freezeScheduleView({ mode: 'resume', startAt: NOW, endAt: END, holdsPause: true }, NOW)
+          .summary,
+      ).toBe('Gelé jusqu’à demain 10:00 : le compteur repartira seul.');
+    });
+
+    it('prévient qu’un compteur repris en main ne sera pas relancé', () => {
+      const during = new Date(2026, 9, 14, 5, 0).getTime();
+
+      expect(
+        freezeScheduleView({ mode: 'freeze', startAt: START, endAt: END, holdsPause: false }, during)
+          .summary,
+      ).toBe('La plage s’efface à 10:00 sans relancer le compteur : il est entre vos mains.');
     });
   });
 

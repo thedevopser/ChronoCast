@@ -39,6 +39,7 @@ import {
   type UpdateNoticeView,
   happyHourLabels,
   happyHourScheduleView,
+  freezeScheduleView,
   isResetArmed,
   resetLabel,
   RESET_ARM_WINDOW_MS,
@@ -56,7 +57,7 @@ import {
   valuesFrom,
   type FieldError,
 } from './form-binding.js';
-import { resolveWindow } from './next-occurrence.js';
+import { nextOccurrence, resolveWindow } from './next-occurrence.js';
 import { draftSubtree } from './overlay-draft.js';
 import { copyLabel, copyReward } from './reward-copy.js';
 import {
@@ -327,6 +328,13 @@ function start(): void {
 
     requireElement(document, '#happy-hour-schedule-form').hidden = !schedule.canSchedule;
     requireElement(document, '#happy-hour-cancel-row').hidden = !schedule.canCancel;
+
+    const freeze = freezeScheduleView(model.freezeSchedule, Date.now());
+    const freezeSummary = requireElement(document, '#freeze-summary');
+    setText(freezeSummary, freeze.summary, 200);
+    freezeSummary.hidden = freeze.summary === '';
+    requireElement(document, '#freeze-form').hidden = !freeze.canSchedule;
+    requireElement(document, '#freeze-cancel-row').hidden = !freeze.canCancel;
 
     const reconnect = requireElement(document, '#twitch-reconnect-needed');
     reconnect.hidden = model.missingScopes.length === 0;
@@ -699,6 +707,56 @@ function start(): void {
   const cancelButton = button('#happy-hour-cancel');
   cancelButton.addEventListener('click', () => {
     void guarded(cancelButton, () => submitSchedule(() => api.delete('/api/happy-hour/schedule')));
+  });
+
+  // Comme pour le Happy Hour, l'affichage de la plage vient du WebSocket, et un refus s'écrit à
+  // côté des champs.
+  const freezeError = requireElement(document, '#freeze-error');
+
+  async function submitFreeze(action: () => Promise<unknown>): Promise<void> {
+    setText(freezeError, '');
+    try {
+      await action();
+    } catch (error: unknown) {
+      setText(
+        freezeError,
+        error instanceof ApiError ? error.message : 'Une erreur inattendue est survenue.',
+        200,
+      );
+    }
+  }
+
+  const freezeButton = button('#freeze-schedule');
+  freezeButton.addEventListener('click', () => {
+    const window_ = resolveWindow(input('#freeze-start').value, input('#freeze-end').value, Date.now());
+    if (window_ === null) {
+      setText(freezeError, 'Saisissez une heure de gel et une heure de reprise.');
+      return;
+    }
+
+    void guarded(freezeButton, () =>
+      submitFreeze(() => api.put('/api/counter/freeze', { mode: 'freeze', ...window_ })),
+    );
+  });
+
+  const resumeButton = button('#freeze-resume');
+  resumeButton.addEventListener('click', () => {
+    const endAt = nextOccurrence(input('#freeze-resume-at').value, Date.now());
+    if (endAt === null) {
+      setText(freezeError, 'Saisissez l’heure de reprise.');
+      return;
+    }
+
+    void guarded(resumeButton, () =>
+      submitFreeze(() => api.put('/api/counter/freeze', { mode: 'resume', endAt })),
+    );
+  });
+
+  const freezeCancelButton = button('#freeze-cancel');
+  freezeCancelButton.addEventListener('click', () => {
+    void guarded(freezeCancelButton, () =>
+      submitFreeze(() => api.delete('/api/counter/freeze')),
+    );
   });
 
   for (const [selector, path, fallback] of [
