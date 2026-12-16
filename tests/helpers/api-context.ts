@@ -134,6 +134,7 @@ export function createApiDoubles(): ApiDoubles {
 
   const history: EventHistoryService = {
     record: () => Promise.resolve(),
+    recordAction: () => Promise.resolve(),
     list: (limit: number) => {
       calls.push(`history.list:${String(limit)}`);
       return Promise.resolve(doubles.historyEntries.slice(0, limit));
