@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { TwitchStatusPayload } from '../../app/app-events.js';
-import type { SystemSettingsOpener } from '../../app/ports.js';
+import type { Clock, SystemSettingsOpener } from '../../app/ports.js';
 import { PANEL_ACTOR, type ManualActionService } from '../../app/manual-action-service.js';
 import type { ConfigService } from '../../config/config-service.js';
 import type { GoalTier } from '../../config/schema.js';
@@ -15,6 +15,7 @@ import type { UpdateNotice } from '../../update/update-notice.js';
 import type { EventHistoryService } from '../../history/event-history-service.js';
 import type { Logger, LogLevel } from '../../logging/logger.js';
 import type { RingBufferSink } from '../../logging/sinks/ring-buffer-sink.js';
+import { summarizeSubathon } from '../../summary/subathon-summary.js';
 import {
   errorResponse,
   jsonResponse,
@@ -61,6 +62,7 @@ export interface ApiContext {
   readonly twitch: TwitchApiPort;
   readonly getPort: () => number;
   readonly appVersion: string;
+  readonly clock: Clock;
 
   // Diffuse un palier comme s'il venait d'être franchi, sans rien écrire : l'aperçu du panneau et
   // les Browser Sources ouvertes jouent l'annonce du même geste.
@@ -185,6 +187,7 @@ export function createApiRoutes(context: ApiContext): Route[] {
     system,
     getPort,
     appVersion,
+    clock,
     logger,
   } = context;
   const scoped = logger.child('api');
@@ -597,6 +600,22 @@ export function createApiRoutes(context: ApiContext): Route[] {
         return isResponse(subscriptions)
           ? subscriptions
           : jsonResponse(200, { subscriptions });
+      },
+    },
+
+    {
+      method: 'GET',
+      path: '/api/summary',
+      handler: async () => {
+        const state = counter.getState();
+        const entries = state.startedAt === null ? [] : await history.listSince(state.startedAt);
+        const summary = summarizeSubathon({
+          entries,
+          counter: state,
+          now: clock.now(),
+          goals: config.get().goals,
+        });
+        return jsonResponse(200, { summary });
       },
     },
 

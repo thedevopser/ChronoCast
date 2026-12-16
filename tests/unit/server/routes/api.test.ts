@@ -620,6 +620,47 @@ describe('createApiRoutes', () => {
     });
   });
 
+  describe('GET /api/summary', () => {
+    it('dit qu’aucun subathon n’est en cours avant le premier démarrage', async () => {
+      const response = await call('GET', '/api/summary');
+
+      expect(response.status).toBe(200);
+      expect(body(response)['summary']).toMatchObject({ active: false, contributors: [] });
+    });
+
+    it('rend le bilan des soutiens consignés depuis le démarrage', async () => {
+      doubles.counterState = { ...doubles.counterState, status: 'running', startedAt: API_NOW - 60_000 };
+      doubles.historyEntries = [
+        {
+          kind: 'support',
+          id: 'evt-1',
+          type: 'sub',
+          occurredAt: API_NOW - 30_000,
+          recordedAt: API_NOW - 30_000,
+          userId: '7',
+          userName: 'Alice',
+          source: 'eventsub',
+          detail: 'tier1',
+          rewardSeconds: 180,
+          applied: true,
+          reason: 'sub',
+          remainingMsAfter: 3_600_000,
+          goalPoints: 500,
+        },
+      ];
+
+      const summary = body(await call('GET', '/api/summary'))['summary'];
+
+      expect(summary).toMatchObject({
+        active: true,
+        startedAt: API_NOW - 60_000,
+        durationMs: 60_000,
+        counts: { subs: 1 },
+        contributors: [{ userId: '7', userName: 'Alice', points: 500 }],
+      });
+    });
+  });
+
   describe('traces des gestes du panneau', () => {
     const WINDOW = { startAt: API_NOW + 60_000, endAt: API_NOW + 3_660_000 };
 

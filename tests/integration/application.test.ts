@@ -1804,6 +1804,38 @@ describe('application complète', () => {
     });
   });
 
+  describe('bilan du subathon', () => {
+    async function summary(): Promise<Record<string, unknown>> {
+      const payload = (await (await api('/api/summary')).json()) as {
+        summary: Record<string, unknown>;
+      };
+      return payload.summary;
+    }
+
+    it('rend ce que le subathon a produit depuis son démarrage', async () => {
+      await mutate('/api/counter/resume');
+      await notify('channel.subscribe', channelSubscribe);
+      await notify('channel.subscription.gift', channelSubscriptionGift);
+      await mutate('/api/counter/add', JSON.stringify({ seconds: 600, reason: 'oubli' }));
+
+      expect(await summary()).toMatchObject({
+        active: true,
+        counts: { subs: 1, giftedSubs: 2 },
+        manualAddedSeconds: 600,
+        totalPoints: 1_500,
+      });
+    });
+
+    it('repart de zéro après une remise à zéro', async () => {
+      await mutate('/api/counter/resume');
+      await notify('channel.subscribe', channelSubscribe);
+
+      await mutate('/api/counter/reset');
+
+      expect(await summary()).toMatchObject({ active: false, totalPoints: 0 });
+    });
+  });
+
   describe('actions manuelles', () => {
     it('met en pause puis reprend', async () => {
       await mutate('/api/counter/resume');

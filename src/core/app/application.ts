@@ -726,6 +726,7 @@ export function createApplication(options: ApplicationOptions): Application {
       system,
       getPort: currentPort,
       appVersion,
+      clock,
       previewGoal: (tier) => {
         hub.publishGoalPreview(tier);
       },

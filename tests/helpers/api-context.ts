@@ -322,6 +322,7 @@ export function createApiDoubles(): ApiDoubles {
     },
     getPort: () => 3_777,
     appVersion: '0.1.0',
+    clock: { now: () => API_NOW, monotonicMs: () => 0 },
     logger,
   };
 
