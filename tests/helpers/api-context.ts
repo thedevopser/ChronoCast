@@ -142,6 +142,8 @@ export function createApiDoubles(): ApiDoubles {
 
   const history: EventHistoryService = {
     record: () => Promise.resolve(),
+    listSince: (timestamp: number) =>
+      Promise.resolve(doubles.historyEntries.filter((entry) => entry.recordedAt >= timestamp)),
     recordAction: (entry: ManualActionEntry) => {
       doubles.recordedActions.push(entry);
       return Promise.resolve();

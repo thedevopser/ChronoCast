@@ -132,6 +132,32 @@ describe('createJsonlStore', () => {
     });
   });
 
+  describe('lecture à partir d’un jour', () => {
+    it('rend les entrées du jour demandé et des suivants, dans l’ordre chronologique', async () => {
+      const store = createStore();
+      await store.append({ type: 'avant-hier', secondes: 1 });
+      currentDate = new Date('2026-08-02T08:00:00.000Z');
+      await store.append({ type: 'hier', secondes: 2 });
+      currentDate = new Date('2026-08-03T08:00:00.000Z');
+      await store.append({ type: 'aujourdhui', secondes: 3 });
+
+      await expect(store.readFrom(new Date('2026-08-02T23:59:00.000Z'))).resolves.toEqual([
+        { type: 'hier', secondes: 2 },
+        { type: 'aujourdhui', secondes: 3 },
+      ]);
+    });
+
+    it('n’ouvre pas les fichiers des jours antérieurs', async () => {
+      const store = createStore();
+      await writeFile(join(directory, 'events-2026-07-30.jsonl'), '{ tronqué\n');
+      await store.append({ type: 'aujourdhui', secondes: 3 });
+
+      await store.readFrom(new Date('2026-08-01T00:00:00.000Z'));
+
+      expect(sink.records.filter((record) => record.level === 'warning')).toEqual([]);
+    });
+  });
+
   describe('lecture partielle', () => {
     it('renvoie une liste vide quand rien n\'a été écrit', async () => {
       await expect(createStore().readAll()).resolves.toEqual([]);

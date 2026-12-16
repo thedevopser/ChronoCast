@@ -132,6 +132,41 @@ describe('createEventHistoryService', () => {
     expect(await service.list(10)).toEqual([{ kind: 'support', ...legacy }]);
   });
 
+  it('rend tout ce qui a été consigné depuis un instant, du plus ancien au plus récent', async () => {
+    let today = new Date('2026-08-01T10:00:00.000Z');
+    const dated = createEventHistoryService({
+      directory,
+      logger: createLogger({ level: 'error', sinks: [SILENT_SINK] }),
+      retentionDays: 90,
+      now: () => today,
+    });
+    const reward = { seconds: 60, applied: true, reason: 'sub' };
+
+    await dated.record(makeEvent({ id: 'avant' }), reward, state, 500);
+    today = new Date('2026-08-01T12:00:00.000Z');
+    await dated.record(makeEvent({ id: 'pendant-1' }), reward, state, 500);
+    today = new Date('2026-08-02T09:00:00.000Z');
+    await dated.recordAction({ ...makeAction('pendant-2'), recordedAt: today.getTime() });
+    await dated.record(makeEvent({ id: 'pendant-3' }), reward, state, 500);
+
+    const since = await dated.listSince(Date.parse('2026-08-01T11:00:00.000Z'));
+
+    expect(since.map((entry) => entry.id)).toEqual(['pendant-1', 'pendant-2', 'pendant-3']);
+  });
+
+  it('ne plafonne pas le nombre de lignes lues depuis un instant', async () => {
+    for (let index = 0; index < 600; index += 1) {
+      await service.record(
+        makeEvent({ id: `evt-${String(index)}` }),
+        { seconds: 1, applied: true, reason: 'sub' },
+        state,
+        0,
+      );
+    }
+
+    expect(await service.listSince(0)).toHaveLength(600);
+  });
+
   it('consigne un geste manuel tel quel', async () => {
     const action = makeAction('action-1');
 

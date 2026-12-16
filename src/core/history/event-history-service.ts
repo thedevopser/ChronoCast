@@ -57,6 +57,8 @@ export interface EventHistoryService {
 
   list(limit: number): Promise<HistoryEntry[]>;
 
+  listSince(timestamp: number): Promise<HistoryEntry[]>;
+
   purge(): Promise<number>;
 }
 
@@ -146,6 +148,11 @@ export function createEventHistoryService(
     async list(limit: number): Promise<HistoryEntry[]> {
       const entries = await store.tail(limit);
       return entries.reverse();
+    },
+
+    async listSince(timestamp: number): Promise<HistoryEntry[]> {
+      const entries = await store.readFrom(new Date(timestamp));
+      return entries.filter((entry) => entry.recordedAt >= timestamp);
     },
 
     purge(): Promise<number> {

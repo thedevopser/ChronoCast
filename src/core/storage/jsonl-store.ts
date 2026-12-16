@@ -12,6 +12,9 @@ export interface JsonlStore<T> {
 
   readAll(): Promise<T[]>;
 
+  // Les fichiers sont nommés par jour UTC : ceux d'avant le jour de `date` ne sont pas ouverts.
+  readFrom(date: Date): Promise<T[]>;
+
   tail(count: number): Promise<T[]>;
 
   purge(): Promise<number>;
@@ -107,6 +110,16 @@ export function createJsonlStore<T>(options: JsonlStoreOptions<T>): JsonlStore<T
     return entries;
   }
 
+  async function readFiles(files: readonly string[]): Promise<T[]> {
+    const entries: T[] = [];
+
+    for (const file of files) {
+      entries.push(...(await readFileEntries(file)));
+    }
+
+    return entries;
+  }
+
   async function performAppend(entry: T): Promise<void> {
     const path = filePathFor(now());
 
@@ -143,14 +156,13 @@ export function createJsonlStore<T>(options: JsonlStoreOptions<T>): JsonlStore<T
     },
 
     async readAll(): Promise<T[]> {
+      return readFiles(await listFiles());
+    },
+
+    async readFrom(date: Date): Promise<T[]> {
+      const firstDay = formatDay(date);
       const files = await listFiles();
-      const entries: T[] = [];
-
-      for (const file of files) {
-        entries.push(...(await readFileEntries(file)));
-      }
-
-      return entries;
+      return readFiles(files.filter((file) => (filePattern.exec(file)?.[1] ?? '') >= firstDay));
     },
 
     async tail(count: number): Promise<T[]> {
