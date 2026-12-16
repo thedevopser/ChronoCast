@@ -434,10 +434,12 @@ export function createApplication(options: ApplicationOptions): Application {
         return;
       }
 
-      // Une action d'état ne crédite rien : ni récompense, ni ligne d'historique.
+      // Une action d'état ne crédite rien : elle laisse la trace d'un geste, jamais d'un soutien.
       if (outcome.kind === 'action') {
-        const state =
-          outcome.action === 'pause' ? await counterService.pause() : await counterService.resume();
+        const state = await manualActions.perform(
+          { action: outcome.action === 'pause' ? 'counter.pause' : 'counter.resume' },
+          { origin: 'chat', userId: outcome.userId, userName: outcome.userName },
+        );
 
         pipeline.info('compteur piloté depuis le chat', {
           action: outcome.action,

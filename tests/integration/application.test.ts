@@ -1178,6 +1178,45 @@ describe('application complète', () => {
       expect(await supportEntries()).toHaveLength(0);
     });
 
+    async function chatTraces(): Promise<Record<string, unknown>[]> {
+      return (await historyEntries()).filter(
+        (entry) => (entry['actor'] as { origin?: string } | undefined)?.origin === 'chat',
+      );
+    }
+
+    it('trace la pause et la reprise demandées dans le chat, signées de leur auteur', async () => {
+      await enableChatCommands();
+      await mutate('/api/counter/resume');
+
+      await notify('channel.chat.message', chatMessageBroadcasterPause, 'msg-pause');
+      await notify('channel.chat.message', chatMessageBroadcasterResume, 'msg-reprise');
+
+      const author = { origin: 'chat', userId: '4321', userName: 'Modo_Utile' };
+      expect(await chatTraces()).toEqual([
+        expect.objectContaining({ actor: author, gesture: { action: 'counter.resume' } }),
+        expect.objectContaining({ actor: author, gesture: { action: 'counter.pause' } }),
+      ]);
+    });
+
+    it('ne trace pas une seconde pause qui ne change rien', async () => {
+      await enableChatCommands();
+      await mutate('/api/counter/resume');
+
+      await notify('channel.chat.message', chatMessageBroadcasterPause, 'msg-pause-1');
+      await notify('channel.chat.message', chatMessageBroadcasterPause, 'msg-pause-2');
+
+      expect(await chatTraces()).toHaveLength(1);
+    });
+
+    it('ne trace pas une pause refusée', async () => {
+      await enableChatCommands();
+      await mutate('/api/counter/resume');
+
+      await notify('channel.chat.message', chatMessageModeratorPause);
+
+      expect(await chatTraces()).toEqual([]);
+    });
+
     it('reste inerte sur une seconde pause', async () => {
       await enableChatCommands();
       await mutate('/api/counter/resume');
