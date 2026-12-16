@@ -89,7 +89,7 @@ Il s'ouvre depuis la fenêtre de ChronoCast, ou dans un navigateur à l'adresse 
 | **Objectifs** | L'échelle de vos promesses, la progression en cours, et l'adresse de la barre à coller dans OBS |
 | **Apparence** | Les deux pages que vous collez dans OBS, chacune sous son onglet — *Compteur* et *Barre d'objectif* — avec un aperçu qui est la page réelle et qui suit votre saisie sans enregistrement |
 | **Twitch** | État de la connexion, souscriptions actives, reconnexion, révocation |
-| **Historique** | Tous les événements reçus, avec leur montant — **y compris ceux qui n'ont rien crédité**, et la raison |
+| **Historique** | Tous les événements reçus, avec leur montant — **y compris ceux qui n'ont rien crédité**, et la raison — mêlés aux gestes que vous avez faits à la main. Voir [L'historique](#lhistorique) |
 | **Journaux** | Ce que fait l'application, utile en cas de problème |
 | **Paramètres** | Valeur de départ et plancher du compteur, reprise au démarrage, port, et un bouton vers les réglages de démarrage de Windows |
 | **Import / export** | Sauvegarder votre configuration dans un fichier, ou en recharger une. L'import ne touche jamais au réglage Twitch : un fichier partagé par un autre streamer ne change ni votre application Twitch, ni votre compte, ni la lecture de votre chat |
@@ -198,6 +198,18 @@ La barre ne dépend pas du compteur : elle sert à elle seule d'objectif mensuel
 
 **Pour juger l'annonce sans attendre un vrai palier**, le bouton *Jouer une annonce* de cet onglet la rejoue sur le palier en cours. Elle s'affiche dans l'aperçu **et** dans la source ouverte dans OBS — c'est là que le rendu se juge — sans rien ajouter à votre progression.
 
+### L'historique
+
+La vue *Historique* garde la trace de deux choses, dans l'ordre où elles se sont produites : les **soutiens** reçus de Twitch, et les **gestes manuels** — tout ce que vous avez corrigé ou réglé à la main pendant le subathon.
+
+Un geste manuel est l'un de ceux-ci : pause, reprise, remise à zéro, ajout ou retrait de temps (avec son motif), valeur de départ ; compte de la barre d'objectif écrit, points ajoutés ou retirés, changement de mode, barre remise à zéro ; Happy Hour programmé ou annulé ; test de l'overlay. Chaque ligne dit **qui** l'a fait — *Panneau* pour ce que vous faites dans cette fenêtre, ou le pseudo du compte qui a tapé `!pause` ou `!reprendre` dans le chat — et ce qui en a résulté : le temps restant, ou le compte de la barre, juste après. Un bord coloré les distingue des soutiens.
+
+**Un geste ne compte jamais comme un soutien.** Un test de l'overlay crédite bien du temps et fait avancer la barre, comme un vrai abonnement, mais il est noté comme un test. Les changements de réglages — barème, apparence, import de configuration — ne sont pas des gestes et n'apparaissent pas ici. Un geste qui ne change rien, comme une pause sur un compteur déjà en pause, ne laisse aucune ligne.
+
+**Pour n'afficher que les uns ou les autres**, le filtre *Type* propose *Tous les soutiens* et *Gestes manuels*. La recherche par pseudo trouve aussi l'auteur d'un geste ; tapez « panneau » pour retrouver les vôtres. Le filtre *Crédité* ne concerne que les soutiens : il écarte les gestes.
+
+Les lignes écrites avant cette version restent lisibles telles quelles. Un test de l'overlay fait avec une version antérieure y apparaît encore comme un soutien.
+
 ## 6. Les dons hors Twitch
 
 ChronoCast crédite ce que **Twitch** lui rapporte : subs, resubs, sub offerts, sub Prime, bits. C'est tout.
@@ -235,7 +247,7 @@ La même case **Lire le chat pour les commandes** active deux autres commandes, 
 
 **Elles sont réservées au diffuseur.** Un modérateur est ignoré, contrairement à `!addtime` : ajouter du temps est une faveur qu'on peut déléguer, arrêter le subathon n'en est pas une.
 
-Leurs noms ne se règlent pas, et elles n'apparaissent nulle part dans le barème : il n'y a rien à configurer. Une pause déjà en cours ne se remet pas en pause, une reprise déjà en cours ne fait rien — vous pouvez taper deux fois sans conséquence. **Rien ne s'affiche sur l'overlay et rien n'entre dans l'historique** : le compteur qui se fige est le retour, et la vue *Tableau de bord* affiche **En pause**.
+Leurs noms ne se règlent pas, et elles n'apparaissent nulle part dans le barème : il n'y a rien à configurer. Une pause déjà en cours ne se remet pas en pause, une reprise déjà en cours ne fait rien — vous pouvez taper deux fois sans conséquence. **Rien ne s'affiche sur l'overlay** : le compteur qui se fige est le retour, et la vue *Tableau de bord* affiche **En pause**. L'historique note la pause ou la reprise comme un geste manuel, signé du compte qui l'a tapée ; une commande qui ne change rien n'y laisse aucune trace.
 
 Une fois le subathon terminé, `!reprendre` ne le relance pas : passez par le *Tableau de bord*.
 
