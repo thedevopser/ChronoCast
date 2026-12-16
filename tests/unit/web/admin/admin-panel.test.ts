@@ -702,3 +702,69 @@ describe('vue Bilan', () => {
     expect((element('#summary-copy') as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('remise à zéro du compteur', () => {
+  const copied: string[] = [];
+
+  beforeAll(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          copied.push(text);
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+
+  function resets(): number {
+    return requests.filter((request) => request.url === '/api/counter/reset').length;
+  }
+
+  it('n’envoie rien au premier clic, et rappelle de copier le bilan', async () => {
+    const before = resets();
+
+    element('#reset').click();
+    await settle();
+
+    expect(resets()).toBe(before);
+    expect(element('#reset').textContent).toBe('Confirmer la remise à zéro');
+    expect(element('#reset-reminder').hidden).toBe(false);
+    expect(element('#reset-reminder').textContent).toContain('copiez-le d’abord');
+  });
+
+  it('copie le bilan depuis le rappel, sans remettre à zéro', async () => {
+    servedSummary = {
+      active: true,
+      startedAt: 1_700_000_000_000,
+      endedAt: null,
+      durationMs: 3_600_000,
+      counts: { subs: 1, resubs: 0, giftedSubs: 0, bits: 0, commands: 0 },
+      creditedSeconds: { sub: 180, resub: 0, gift: 0, bits: 0, command: 0, total: 180 },
+      manualAddedSeconds: 0,
+      manualRemovedSeconds: 0,
+      contributors: [{ userId: '1', userName: 'Alice', points: 500 }],
+      totalPoints: 500,
+    };
+    const before = resets();
+
+    element('#reset-copy-summary').click();
+    await settle();
+
+    expect(copied.at(-1)).toContain('🎉 Fin du subathon — 1 h de live !');
+    expect(resets()).toBe(before);
+    expect(element('#reset-reminder').hidden).toBe(false);
+  });
+
+  it('remet à zéro au second clic et retire le rappel', async () => {
+    const before = resets();
+
+    element('#reset').click();
+    await settle();
+
+    expect(resets()).toBe(before + 1);
+    expect(element('#reset').textContent).toBe('Remettre à zéro');
+    expect(element('#reset-reminder').hidden).toBe(true);
+  });
+});

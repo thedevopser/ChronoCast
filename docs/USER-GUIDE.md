@@ -90,6 +90,7 @@ Il s'ouvre depuis la fenêtre de ChronoCast, ou dans un navigateur à l'adresse 
 | **Apparence** | Les deux pages que vous collez dans OBS, chacune sous son onglet — *Compteur* et *Barre d'objectif* — avec un aperçu qui est la page réelle et qui suit votre saisie sans enregistrement |
 | **Twitch** | État de la connexion, souscriptions actives, reconnexion, révocation |
 | **Historique** | Tous les événements reçus, avec leur montant — **y compris ceux qui n'ont rien crédité**, et la raison — mêlés aux gestes que vous avez faits à la main. Voir [L'historique](#lhistorique) |
+| **Bilan** | Ce que le subathon en cours a produit, et le message de fin à coller sur Discord. Voir [Le bilan](#le-bilan) |
 | **Journaux** | Ce que fait l'application, utile en cas de problème |
 | **Paramètres** | Valeur de départ et plancher du compteur, reprise au démarrage, port, et un bouton vers les réglages de démarrage de Windows |
 | **Import / export** | Sauvegarder votre configuration dans un fichier, ou en recharger une. L'import ne touche jamais au réglage Twitch : un fichier partagé par un autre streamer ne change ni votre application Twitch, ni votre compte, ni la lecture de votre chat |
@@ -209,6 +210,20 @@ Un geste manuel est l'un de ceux-ci : pause, reprise, remise à zéro, ajout ou 
 **Pour n'afficher que les uns ou les autres**, le filtre *Type* propose *Tous les soutiens* et *Gestes manuels*. La recherche par pseudo trouve aussi l'auteur d'un geste ; tapez « panneau » pour retrouver les vôtres. Le filtre *Crédité* ne concerne que les soutiens : il écarte les gestes.
 
 Les lignes écrites avant cette version restent lisibles telles quelles. Un test de l'overlay fait avec une version antérieure y apparaît encore comme un soutien.
+
+### Le bilan
+
+La vue *Bilan* dit ce que le subathon en cours a produit : quand il a démarré et depuis combien de temps il dure — ou combien de temps il a duré, si le décompte est arrivé à zéro —, les soutiens reçus par type, le temps qu'ils ont ajouté au compteur, au total et par type, le temps que vous avez ajouté ou retiré à la main, et le **classement de tous les contributeurs**, en points de la barre d'objectif. Elle se recalcule à chaque ouverture ; le bouton *Rafraîchir* la remet à jour sans changer de vue.
+
+**Le bouton *Copier le résumé*** met dans le presse-papiers un message de fin prêt à coller sur Discord : la durée du live, les soutiens reçus, le temps qu'ils ont ajouté, et le top 5 des contributeurs. Rien n'est publié à votre place : c'est vous qui collez, où vous voulez.
+
+**Le classement compte les points de la barre**, tels qu'ils ont été comptés à l'arrivée de chaque soutien : changer un barème en cours de route ne réécrit pas le passé. Les dons anonymes comptent dans les totaux mais n'entrent pas au classement, et un ajout de temps par `!addtime` n'y figure pas, puisqu'il ne fait pas avancer la barre. Les tests de l'overlay et les gestes manuels ne comptent jamais comme des soutiens.
+
+**Le total du bilan peut s'écarter de celui de la barre**, et c'est normal : écrire le compte de la barre à la main, lui ajouter ou retirer des points, ou changer son mode, la fait bouger sans qu'aucun soutien ne soit reçu.
+
+**Le bilan ne couvre que le subathon en cours**, depuis le premier démarrage du compteur. **La remise à zéro du compteur l'efface** : elle demande donc deux clics, et le premier affiche un rappel avec un bouton *Copier le bilan*. Vous avez quinze secondes pour copier puis confirmer ; passé ce délai, le bouton se désarme seul.
+
+**L'historique n'est gardé que 90 jours.** Un subathon plus long aurait un bilan tronqué de ses premiers jours.
 
 ## 6. Les dons hors Twitch
 

@@ -42,6 +42,8 @@ import {
   isResetArmed,
   resetLabel,
   RESET_ARM_WINDOW_MS,
+  COUNTER_RESET_ARM_WINDOW_MS,
+  counterResetLabel,
   statusLabel,
   twitchLabel,
   type DashboardModel,
@@ -595,10 +597,51 @@ function start(): void {
     });
   }
 
+  let counterResetArmedAt: number | null = null;
+
+  const counterResetButton = button('#reset');
+  const resetReminder = requireElement(document, '#reset-reminder');
+
+  function paintCounterReset(): void {
+    const armed = isResetArmed(counterResetArmedAt, Date.now(), COUNTER_RESET_ARM_WINDOW_MS);
+    setText(counterResetButton, counterResetLabel(armed));
+    counterResetButton.className = armed
+      ? 'button button--danger button--armed'
+      : 'button button--danger';
+    resetReminder.hidden = !armed;
+  }
+
+  counterResetButton.addEventListener('click', () => {
+    // Deux temps : la remise à zéro efface aussi le bilan du subathon, que le rappel propose de
+    // copier avant de confirmer.
+    if (!isResetArmed(counterResetArmedAt, Date.now(), COUNTER_RESET_ARM_WINDOW_MS)) {
+      counterResetArmedAt = Date.now();
+      paintCounterReset();
+      window.setTimeout(paintCounterReset, COUNTER_RESET_ARM_WINDOW_MS + 100);
+      return;
+    }
+
+    counterResetArmedAt = null;
+    paintCounterReset();
+    void guarded(counterResetButton, async () => {
+      const result = await api.post<{ counter: CounterState }>('/api/counter/reset');
+      adopt(result?.counter);
+    });
+  });
+
+  paintCounterReset();
+
+  const resetCopySummary = button('#reset-copy-summary');
+  resetCopySummary.addEventListener('click', () => {
+    void guarded(resetCopySummary, async () => {
+      await refreshSummary();
+      await copySummary();
+    });
+  });
+
   for (const [selector, path] of [
     ['#pause', '/api/counter/pause'],
     ['#resume', '/api/counter/resume'],
-    ['#reset', '/api/counter/reset'],
   ] as const) {
     const control = button(selector);
     control.addEventListener('click', () => {
@@ -1318,18 +1361,20 @@ function start(): void {
     void guarded(summaryRefresh, refreshSummary);
   });
 
-  summaryCopy.addEventListener('click', () => {
+  async function copySummary(): Promise<void> {
     if (summary === null) {
       return;
     }
-    void navigator.clipboard.writeText(discordSummary(summary, unitLabel())).then(
-      () => {
-        showBanner('Résumé copié : collez-le sur Discord.', 'banner--success');
-      },
-      () => {
-        showBanner('Copie impossible : réessayez depuis la vue Bilan.', 'banner--error');
-      },
-    );
+    try {
+      await navigator.clipboard.writeText(discordSummary(summary, unitLabel()));
+      showBanner('Résumé copié : collez-le sur Discord.', 'banner--success');
+    } catch {
+      showBanner('Copie impossible : réessayez depuis la vue Bilan.', 'banner--error');
+    }
+  }
+
+  summaryCopy.addEventListener('click', () => {
+    void copySummary();
   });
 
   let logs: LogBuffer = createLogBuffer();
