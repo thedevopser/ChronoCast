@@ -22,6 +22,7 @@ import {
   type HappyHourSchedule,
 } from '../happy-hour/happy-hour-schedule.js';
 import { createGoalService, type GoalService, type GoalState } from '../goals/goal-service.js';
+import { pointsGained } from '../goals/goal-progress.js';
 import {
   createEventHistoryService,
   type EventHistoryService,
@@ -408,7 +409,14 @@ export function createApplication(options: ApplicationOptions): Application {
   }
 
   async function applyDomainEvent(event: DomainEvent): Promise<void> {
-    await creditEvent(event, (outcome) => history.record(event, outcome.reward, outcome.state));
+    await creditEvent(event, (outcome) =>
+      history.record(
+        event,
+        outcome.reward,
+        outcome.state,
+        pointsGained(event, configService.get().goals),
+      ),
+    );
   }
 
   async function ingestNotification(

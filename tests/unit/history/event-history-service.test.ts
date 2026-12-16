@@ -67,6 +67,7 @@ describe('createEventHistoryService', () => {
       makeEvent(),
       { seconds: 180, applied: true, reason: 'sub tier1' },
       state,
+      0,
     );
 
     const entries = await service.list(10);
@@ -87,19 +88,26 @@ describe('createEventHistoryService', () => {
       makeEvent({ id: 'evt-2' }),
       { seconds: 0, applied: false, reason: 'plafond par événement atteint' },
       state,
+      0,
     );
 
     expect((await service.list(10))[0]).toMatchObject({ applied: false, rewardSeconds: 0 });
   });
 
   it("conserve le temps restant d'après l'événement", async () => {
-    await service.record(makeEvent(), { seconds: 180, applied: true, reason: 'sub' }, state);
+    await service.record(makeEvent(), { seconds: 180, applied: true, reason: 'sub' }, state, 0);
 
     expect((await service.list(10))[0]).toMatchObject({ remainingMsAfter: state.remainingMs });
   });
 
+  it('enregistre les points que le soutien a rapportés à la barre', async () => {
+    await service.record(makeEvent(), { seconds: 180, applied: true, reason: 'sub' }, state, 500);
+
+    expect((await service.list(1))[0]).toMatchObject({ kind: 'support', goalPoints: 500 });
+  });
+
   it('marque un soutien consigné de la nature « support »', async () => {
-    await service.record(makeEvent(), { seconds: 180, applied: true, reason: 'sub' }, state);
+    await service.record(makeEvent(), { seconds: 180, applied: true, reason: 'sub' }, state, 0);
 
     expect((await service.list(1))[0]).toMatchObject({ kind: 'support', id: 'evt-1' });
   });
@@ -133,12 +141,13 @@ describe('createEventHistoryService', () => {
   });
 
   it('mêle soutiens et gestes, du plus récent au plus ancien', async () => {
-    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state);
+    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state, 0);
     await service.recordAction(makeAction('action-1'));
     await service.record(
       makeEvent({ id: 'evt-2' }),
       { seconds: 60, applied: true, reason: 'sub' },
       state,
+      0,
     );
 
     expect((await service.list(10)).map((entry) => entry.id)).toEqual([
@@ -174,7 +183,7 @@ describe('createEventHistoryService', () => {
 
   it('rend les entrées de la plus récente à la plus ancienne', async () => {
     for (const id of ['evt-1', 'evt-2', 'evt-3']) {
-      await service.record(makeEvent({ id }), { seconds: 60, applied: true, reason: 'sub' }, state);
+      await service.record(makeEvent({ id }), { seconds: 60, applied: true, reason: 'sub' }, state, 0);
     }
 
     expect((await service.list(10)).map((entry) => entry.id)).toEqual([
@@ -186,7 +195,7 @@ describe('createEventHistoryService', () => {
 
   it('respecte la limite demandée', async () => {
     for (const id of ['evt-1', 'evt-2', 'evt-3']) {
-      await service.record(makeEvent({ id }), { seconds: 60, applied: true, reason: 'sub' }, state);
+      await service.record(makeEvent({ id }), { seconds: 60, applied: true, reason: 'sub' }, state, 0);
     }
 
     expect(await service.list(2)).toHaveLength(2);
@@ -201,6 +210,7 @@ describe('createEventHistoryService', () => {
       makeEvent({ id: 'evt-bits', type: 'bits', bits: 500 }),
       { seconds: 360, applied: true, reason: 'bits' },
       state,
+      0,
     );
 
     expect((await service.list(1))[0]).toMatchObject({ type: 'bits', detail: 500 });
@@ -217,6 +227,7 @@ describe('createEventHistoryService', () => {
       }),
       { seconds: 300, applied: true, reason: 'commande !addtime' },
       state,
+      0,
     );
 
     expect((await service.list(1))[0]).toMatchObject({
@@ -228,7 +239,7 @@ describe('createEventHistoryService', () => {
   });
 
   it('ignore une ligne corrompue sans perdre les autres', async () => {
-    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state);
+    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state, 0);
 
     const [file] = await readdir(directory);
     await writeFile(join(directory, file ?? ''), '{ tronqué\n', { flag: 'a' });
@@ -237,13 +248,14 @@ describe('createEventHistoryService', () => {
       makeEvent({ id: 'evt-2' }),
       { seconds: 60, applied: true, reason: 'sub' },
       state,
+      0,
     );
 
     expect((await service.list(10)).map((entry) => entry.id)).toEqual(['evt-2', 'evt-1']);
   });
 
   it('écarte une entrée héritée de raid sans perdre les autres', async () => {
-    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state);
+    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state, 0);
 
     const [file] = await readdir(directory);
     const legacy = {
@@ -266,6 +278,7 @@ describe('createEventHistoryService', () => {
       makeEvent({ id: 'evt-2' }),
       { seconds: 60, applied: true, reason: 'sub' },
       state,
+      0,
     );
 
     expect((await service.list(10)).map((entry) => entry.id)).toEqual(['evt-2', 'evt-1']);
@@ -281,12 +294,12 @@ describe('createEventHistoryService', () => {
     await writeFile(join(directory, 'fichier-occupant'), 'ce n’est pas un répertoire', 'utf8');
 
     await expect(
-      broken.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state),
+      broken.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state, 0),
     ).resolves.toBeUndefined();
   });
 
   it('purge les journaux au-delà de la rétention', async () => {
-    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state);
+    await service.record(makeEvent(), { seconds: 60, applied: true, reason: 'sub' }, state, 0);
 
     await expect(service.purge()).resolves.toBeTypeOf('number');
   });

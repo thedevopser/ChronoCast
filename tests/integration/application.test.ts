@@ -285,6 +285,18 @@ describe('application complète', () => {
   });
 
   describe('pipeline d’événements', () => {
+    it('enregistre dans l’historique les points que chaque soutien a rapportés à la barre', async () => {
+      await notify('channel.subscription.gift', channelSubscriptionGift);
+
+      const history = (await (await api('/api/history')).json()) as {
+        entries: Record<string, unknown>[];
+      };
+      const goal = (await (await api('/api/goals')).json()) as { goal: { subs: number } };
+
+      expect(history.entries[0]).toMatchObject({ kind: 'support', type: 'gift', goalPoints: 1_000 });
+      expect(history.entries[0]?.['goalPoints']).toBe(goal.goal.subs);
+    });
+
     it('crédite le compteur, persiste, journalise et diffuse', async () => {
       const overlay = collect(connectOverlay());
       await overlay.waitFor(() => overlay.ofType('state').length > 0, 'instantané initial');
